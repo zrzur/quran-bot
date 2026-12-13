@@ -164,7 +164,13 @@ export async function makeVideo({
   let last = from;
   for (let a = from; a <= to; a++) {
     const file = join(work, `${surah}-${a}-${reciter}.mp3`);
-    const res = await fetchImpl(`https://cdn.islamic.network/quran/audio/128/${reciter}/${quran.globalNumber(surah, a)}.mp3`);
+    // not every reciter is there at every quality (al-Minshawi only at 64, Abdul Basit at 192
+    // and 64): the best there is
+    let res = null;
+    for (const kbps of [128, 192, 64]) {
+      res = await fetchImpl(`https://cdn.islamic.network/quran/audio/${kbps}/${reciter}/${quran.globalNumber(surah, a)}.mp3`);
+      if (res.ok) break;
+    }
     if (!res.ok) throw new Error(`recitation ${surah}:${a}: HTTP ${res.status}`);
     await writeFile(file, Buffer.from(await res.arrayBuffer()));
     const d = await duration(file, ffprobe);
