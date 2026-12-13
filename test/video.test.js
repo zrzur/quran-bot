@@ -38,6 +38,12 @@ test("video timing and the FFmpeg command", () => {
   assert.deepEqual(args.slice(args.indexOf("-map"), args.indexOf("-map") + 4), ["-map", "[vout]", "-map", "[aout]"]);
   const still = ffmpegArgs({ background: "p.jpg", still: true, shade: "s.png", texts: ["t.png"], audios: ["a.mp3"], times: timeline([2]), total: 4, out: "o.mp4" });
   assert.ok(still.includes("-loop") && !still.includes("-stream_loop"));
+  // a 12 s clip under a 30 s video: three copies, blended, no jump back to the start
+  const short = ffmpegArgs({ background: "c.mp4", still: false, clipSeconds: 12, shade: "s.png", texts: ["t.png"], audios: ["a.mp3"], times: timeline([25]), total: 30, out: "o.mp4" });
+  const g = short[short.indexOf("-filter_complex") + 1];
+  assert.equal(short.filter((x) => x === "c.mp4").length, 3);
+  assert.equal((g.match(/xfade/g) ?? []).length, 2);
+  assert.ok(!short.includes("-stream_loop"));
   assert.ok(Object.keys(VIDEO_RECITERS).every((k) => k.startsWith("ar.")));
 });
 

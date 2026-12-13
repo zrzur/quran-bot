@@ -19,6 +19,7 @@ export const VIDEO_RECITERS = {
 const FPS = 30;
 const FADE = 0.45; // seconds each ayah takes to appear and to go
 const ZOOM = 0.07; // how far the camera pushes in over the whole video
+const BLEND = 1.2; // seconds a short clip takes to blend into its next copy
 
 /** Run a program; reject with the end of its error output */
 function run(cmd, args) {
@@ -55,10 +56,14 @@ export function timeline(durations, leadIn = 0.6) {
  * The FFmpeg arguments: the background moving in, the fixed shade, the ayah texts in turn,
  * the recitation in sequence, nothing of the footage's sound.
  */
-export function ffmpegArgs({ background, still, shade, texts, audios, times, total, out }) {
+export function ffmpegArgs({ background, still, clipSeconds = null, shade, texts, audios, times, total, out }) {
   const args = ["-y", "-hide_banner", "-loglevel", "error"];
+  // a clip shorter than the video plays again and again, each time blending into the next, so
+  // there is no jump back to its start
+  const copies = !still && clipSeconds && clipSeconds < total ? Math.ceil((total - BLEND) / (clipSeconds - BLEND)) : 1;
   // 0: the background, long enough for the whole video
   if (still) args.push("-loop", "1", "-framerate", String(FPS), "-t", total.toFixed(2), "-i", background);
+  else if (copies > 1) args.push("-i", background);
   else args.push("-stream_loop", "-1", "-t", total.toFixed(2), "-i", background);
   // 1: the shade
   args.push("-loop", "1", "-framerate", String(FPS), "-t", total.toFixed(2), "-i", shade);
@@ -68,15 +73,34 @@ export function ffmpegArgs({ background, still, shade, texts, audios, times, tot
   }
   const firstAudio = 2 + texts.length;
   for (const file of audios) args.push("-i", file);
+  // the further copies of the clip, after the sound (so the sound's input numbers stay put)
+  const firstCopy = firstAudio + audios.length;
+  for (let k = 1; k < copies; k++) args.push("-i", background);
 
   const frames = Math.round(total * FPS);
   // cover the frame at twice the size, then push in slowly: zooming a large picture keeps it smooth
-  const filters = [
-    `[0:v]scale=${VIDEO_WIDTH * 2}:${VIDEO_HEIGHT * 2}:force_original_aspect_ratio=increase:flags=lanczos,crop=${VIDEO_WIDTH * 2}:${VIDEO_HEIGHT * 2},setsar=1,fps=${FPS},` +
-      `zoompan=z='1+${ZOOM}*on/${frames}':d=1:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=${VIDEO_WIDTH}x${VIDEO_HEIGHT}:fps=${FPS},unsharp=5:5:0.4,` +
+  const cover = `scale=${VIDEO_WIDTH * 2}:${VIDEO_HEIGHT * 2}:force_original_aspect_ratio=increase:flags=lanczos,crop=${VIDEO_WIDTH * 2}:${VIDEO_HEIGHT * 2},setsar=1,fps=${FPS},format=yuv420p`;
+  const filters = [];
+  let source = "[0:v]";
+  if (copies > 1) {
+    const inputs = [0, ...Array.from({ length: copies - 1 }, (_, k) => firstCopy + k)];
+    for (const [k, n] of inputs.entries()) filters.push(`[${n}:v]${cover},trim=0:${clipSeconds.toFixed(3)},setpts=PTS-STARTPTS[c${k}]`);
+    let chain = "c0";
+    for (let k = 1; k < copies; k++) {
+      filters.push(`[${chain}][c${k}]xfade=transition=fade:duration=${BLEND}:offset=${(k * (clipSeconds - BLEND)).toFixed(3)}[x${k}]`);
+      chain = `x${k}`;
+    }
+    filters.push(`[${chain}]trim=0:${total.toFixed(2)},setpts=PTS-STARTPTS[clip]`);
+    source = "[clip]";
+  } else {
+    filters.push(`[0:v]${cover}[clip]`);
+    source = "[clip]";
+  }
+  filters.push(
+    `${source}zoompan=z='1+${ZOOM}*on/${frames}':d=1:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=${VIDEO_WIDTH}x${VIDEO_HEIGHT}:fps=${FPS},unsharp=5:5:0.4,` +
       `eq=saturation=0.92,format=yuv420p[bg]`,
     `[bg][1:v]overlay=format=auto[v0]`,
-  ];
+  );
   let last = "v0";
   for (const [k, t] of times.entries()) {
     const d = t.end - t.start;
@@ -153,8 +177,9 @@ export async function makeVideo({
     texts.push(file);
   }
 
+  const clipSeconds = still ? null : await duration(background, ffprobe).catch(() => null);
   log.info?.(`video ${surah}:${from}-${last}, ${total.toFixed(1)} s, ${reciter}`);
-  await run(ffmpeg, ffmpegArgs({ background, still, shade, texts, audios, times, total, out }));
+  await run(ffmpeg, ffmpegArgs({ background, still, clipSeconds, shade, texts, audios, times, total, out }));
   return { file: out, seconds: total, surah, from, to: last, reciter, caption: caption(quran, surah, from, last, reciter, lang) };
 }
 

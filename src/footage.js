@@ -17,7 +17,12 @@ export const THEMES = [
   "ocean waves slow", "clouds over mountains", "waterfall forest", "desert dunes", "starry night sky",
   "green valley", "snowy mountains", "river in forest", "sunrise over mountains",
 ];
-const PEOPLE = /\b(person|people|man|woman|girl|boy|child|couple|hiker|tourist|walking|selfie|crowd|face)\b/i;
+// people, anything man-made (a pool, a fountain, a city, a road) and animals
+const PEOPLE = new RegExp(`\\b(${[
+  "person", "people", "man", "men", "woman", "women", "girl", "boy", "child", "kids?", "couple", "hikers?", "tourists?", "walking", "selfie", "crowd", "face",
+  "pool", "fountain", "building", "architecture", "city", "urban", "street", "road", "cars?", "house", "hotel", "interior", "bridge", "boat",
+  "dog", "cat", "horse", "cow", "bird", "animal",
+].join("|")})\\b`, "i");
 
 /** Pick the best file of a Pexels video: portrait HD (1080 wide or less), the smallest that is sharp */
 export function bestFile(video) {
