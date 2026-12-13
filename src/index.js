@@ -267,7 +267,8 @@ const COMMANDS = [
       sub("server", "setServer", [
         opt("String", "city", "cityOpt", { max_length: 100, autocomplete: true }),
         opt("String", "country", "country", { max_length: 80 }),
-        opt("String", "second", "secondLang", { choices: LANGS.map((l) => ({ name: t("langName", l), value: l })) }),
+        // offered by autocomplete: choices would pass the 8000 characters a command may have
+        opt("String", "second", "secondLang", { max_length: 10, autocomplete: true }),
       ]),
       sub("off", "setOff", [
         opt("String", "feature", "feature", {
@@ -416,6 +417,10 @@ function methodOptions(i) {
 }
 client.autocomplete("prayer", "method", methodOptions);
 // cities from the first letters, in the asker's language (src/cities.js)
+client.autocomplete("setup", "second", (i) => {
+  const typed = String(i.focused?.value ?? "").toLowerCase();
+  return LANGS.filter((l) => !typed || l.startsWith(typed) || t("langName", l).toLowerCase().includes(typed)).map((l) => ({ name: t("langName", l), value: l }));
+});
 for (const command of ["prayer", "setup", "jumuah"]) client.autocomplete(command, "city", (i) => findCities(i.focused?.value, langOf(i)));
 client.autocomplete("setup", "method", methodOptions);
 

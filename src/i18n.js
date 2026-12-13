@@ -375,7 +375,7 @@ export const CMD = {
   jumuahStop: ["Stop the Friday posts (moderators)", "إيقاف منشورات الجمعة (للمشرفين)", "Freitagsbeiträge beenden (Moderation)", "Arrêter les publications du vendredi (modération)", "Detener las publicaciones del viernes (moderación)", "Выключить пятничные посты (модераторы)", "停止主麻日帖子（管理员）"],
   khutbah: ["Play the live Friday prayer from Makkah in the voice room", "بث صلاة الجمعة مباشرة من مكة في الروم الصوتي", "Das Freitagsgebet live aus Mekka im Sprachkanal spielen", "Diffuser la prière du vendredi en direct de La Mecque", "Emitir la oración del viernes en directo desde La Meca", "Транслировать пятничный намаз из Мекки", "在语音频道直播麦加主麻拜"],
   cityOpt: ["City (the adhan city if empty)", "المدينة (مدينة الأذان إن تُركت فارغة)", "Stadt (sonst die Stadt des Gebetsrufs)", "Ville (sinon celle de l'adhan)", "Ciudad (si no, la del adhan)", "Город (иначе город азана)", "城市（留空则用宣礼城市）"],
-  secondLang: ["A second language: its own rooms, members choose", "لغة ثانية: لها رومات خاصة، ويختار الأعضاء لغتهم", "Zweite Sprache: eigene Räume, Mitglieder wählen", "Deuxième langue : ses salons, les membres choisissent", "Segundo idioma: sus salas, los miembros eligen", "Второй язык: свои комнаты, участники выбирают", "第二语言：独立频道，成员自行选择"],
+  secondLang: ["Second language", "لغة ثانية", "Zweite Sprache", "Deuxième langue", "Segundo idioma", "Второй язык", "第二语言"],
 };
 
 /** Localization map for a CMD entry, keyed the way the API expects */
