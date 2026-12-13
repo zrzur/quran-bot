@@ -1,7 +1,8 @@
-// Nature footage for the Quran videos (proposal 0039): free stock clips from Pexels and Pixabay
-// (both licences: free to use and edit, on social media too, no attribution required), searched
-// by theme, without people where the search can tell. Each needs a free API key (PEXELS_API_KEY,
-// PIXABAY_API_KEY). Without them, or when nothing fits, the videos use the bot's photos.
+// Nature footage for the Quran videos (proposal 0039): free stock clips from Coverr, Pexels and
+// Pixabay, searched by theme, without people where the search can tell, never AI-made. Each needs
+// a free API key (COVERR_API_KEY, PEXELS_API_KEY, PIXABAY_API_KEY). Without them, or when nothing
+// fits, the videos use the bot's photos. Coverr asks that its videos be credited: the caption
+// names it (see credit).
 // Not YouTube, TikTok or Instagram: their terms forbid taking videos, which belong to their makers.
 import { createWriteStream } from "node:fs";
 import { mkdir, stat } from "node:fs/promises";
@@ -38,6 +39,17 @@ export function pickPixabay(hits, { minSeconds = 10, avoid = new Set() } = {}) {
   return fits[Math.floor(Math.random() * fits.length)] ?? null;
 }
 
+/** A suitable clip from Coverr hits, or null */
+export function pickCoverr(hits, { minSeconds = 10, avoid = new Set() } = {}) {
+  const fits = hits.filter((h) =>
+    h.duration >= minSeconds && !avoid.has(`coverr-${h.id}`) && h.urls?.mp4 && !h.is_ai_generated && !h.is_premium &&
+    !PEOPLE.test(`${h.title ?? ""} ${(h.tags ?? []).join(" ")}`));
+  // the sharpest first: a portrait clip, or a large landscape one cropped to portrait
+  const best = fits.filter((h) => h.is_vertical || (h.max_height ?? 0) >= 1080);
+  const pool = best.length ? best : fits;
+  return pool[Math.floor(Math.random() * pool.length)] ?? null;
+}
+
 /** A suitable clip from a Pexels search result, or null */
 export function pickVideo(videos, { minSeconds = 10, avoid = new Set() } = {}) {
   const fits = videos.filter((v) =>
@@ -46,8 +58,11 @@ export function pickVideo(videos, { minSeconds = 10, avoid = new Set() } = {}) {
 }
 
 export class Footage {
-  constructor({ apiKey = process.env.PEXELS_API_KEY, pixabayKey = process.env.PIXABAY_API_KEY, dir, assets, fetchImpl = fetch, log = console }) {
-    Object.assign(this, { apiKey, pixabayKey, dir, assets, fetch: fetchImpl, log });
+  constructor({
+    apiKey = process.env.PEXELS_API_KEY, pixabayKey = process.env.PIXABAY_API_KEY, coverrKey = process.env.COVERR_API_KEY,
+    dir, assets, fetchImpl = fetch, log = console,
+  }) {
+    Object.assign(this, { apiKey, pixabayKey, coverrKey, dir, assets, fetch: fetchImpl, log });
     this.used = new Set(); // clips already used in this run
   }
 
@@ -56,9 +71,12 @@ export class Footage {
    * @param minSeconds  the clip loops if it is shorter than the video; shorter than this looks cut
    */
   async pick({ theme = THEMES[Math.floor(Math.random() * THEMES.length)], minSeconds = 10 } = {}) {
-    // the two sources in turn, so the videos do not all look alike
-    const sources = [this.apiKey && (() => this.#pexels(theme, minSeconds)), this.pixabayKey && (() => this.#pixabay(theme, minSeconds))].filter(Boolean);
-    if (Math.random() < 0.5) sources.reverse();
+    // the sources in a random order, so the videos do not all look alike
+    const sources = [
+      this.coverrKey && (() => this.#coverr(theme, minSeconds)),
+      this.apiKey && (() => this.#pexels(theme, minSeconds)),
+      this.pixabayKey && (() => this.#pixabay(theme, minSeconds)),
+    ].filter(Boolean).sort(() => Math.random() - 0.5);
     for (const source of sources) {
       try {
         const clip = await source();
@@ -77,6 +95,25 @@ export class Footage {
     const body = await this.fetch(url);
     if (!body.ok) throw new Error(`footage file: HTTP ${body.status}`);
     await pipeline(Readable.fromWeb(body.body), createWriteStream(file));
+  }
+
+  async #coverr(theme, minSeconds) {
+    const search = async (vertical) => {
+      const filter = vertical ? "is_vertical:true,-is_ai_generated:true" : "-is_ai_generated:true";
+      const url = `https://api.coverr.co/videos?query=${encodeURIComponent(theme)}&urls=true&page_size=50&filter=${encodeURIComponent(filter)}`;
+      const res = await this.fetch(url, { headers: { "x-api-key": this.coverrKey } });
+      if (!res.ok) throw new Error(`Coverr search: HTTP ${res.status}`);
+      return (await res.json()).hits ?? [];
+    };
+    // portrait clips first; landscape ones are cropped
+    const hit = pickCoverr(await search(true), { minSeconds, avoid: this.used }) ?? pickCoverr(await search(false), { minSeconds, avoid: this.used });
+    if (!hit) return null;
+    this.used.add(`coverr-${hit.id}`);
+    const file = join(this.dir, `coverr-${hit.id}.mp4`);
+    await this.#download(hit.urls.mp4, file);
+    // counted as a download, as Coverr asks when the file is fetched by the app
+    await this.fetch(`https://api.coverr.co/videos/${hit.id}/stats/downloads`, { method: "PATCH", headers: { "x-api-key": this.coverrKey } }).catch(() => {});
+    return { file, still: false, credit: "Video: Coverr (coverr.co)", theme, id: hit.id, title: hit.title };
   }
 
   async #pixabay(theme, minSeconds) {

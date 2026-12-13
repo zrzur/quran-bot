@@ -27,10 +27,13 @@ const quran = new Quran({ cacheDir: join(process.env.QURAN_DATA_DIR ?? "./data",
 await quran.load();
 let background = opts.bg;
 let still = /\.(jpe?g|png|webp)$/i.test(background);
+let credit = null;
 if (background === "auto") {
-  const footage = new Footage({ dir: join(process.env.QURAN_DATA_DIR ?? "./data", "footage"), assets: fileURLToPath(new URL("../assets/", import.meta.url)), log });
+  // downloaded clips are kept (FOOTAGE_DIR, else the data folder)
+  const dir = process.env.FOOTAGE_DIR ?? join(process.env.QURAN_DATA_DIR ?? "./data", "footage");
+  const footage = new Footage({ dir, assets: fileURLToPath(new URL("../assets/", import.meta.url)), log });
   const pick = await footage.pick(typeof opts.theme === "string" ? { theme: opts.theme } : {});
-  ({ file: background, still } = pick);
+  ({ file: background, still, credit } = pick);
   console.log(`background: ${pick.credit ?? pick.theme}`);
 }
 const result = await makeVideo({
@@ -47,5 +50,6 @@ const result = await makeVideo({
   out: opts.out,
   log,
 });
-await writeFile(opts.out.replace(/\.mp4$/i, ".txt"), `${result.caption}\n`);
+// the footage's source is named in the caption (Coverr asks for it)
+await writeFile(opts.out.replace(/\.mp4$/i, ".txt"), `${result.caption}${credit ? `\n${credit}` : ""}\n`);
 console.log(`done: ${result.file}, ${result.seconds.toFixed(1)} s, ayahs ${result.surah}:${result.from}-${result.to}`);

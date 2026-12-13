@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { loadImage } from "@napi-rs/canvas";
 import { renderVideoText, renderVideoShade, VIDEO_WIDTH, VIDEO_HEIGHT } from "../src/cards.js";
 import { caption, ffmpegArgs, timeline, VIDEO_RECITERS } from "../src/video.js";
-import { bestFile, pickPixabay, pickVideo, pixabayFile, THEMES } from "../src/footage.js";
+import { bestFile, pickCoverr, pickPixabay, pickVideo, pixabayFile, THEMES } from "../src/footage.js";
 import { Instagram, TikTok, YouTube, platforms, publishEverywhere } from "../src/social.js";
 
 test("video layers: 9:16, transparent, every language", async () => {
@@ -67,6 +67,13 @@ test("captions and footage choice", () => {
   ];
   assert.equal(pixabayFile(hits[0]).width, 1920);
   assert.equal(pickPixabay(hits).id, 7, "no people");
+  const cov = [
+    { id: "a", duration: 20, title: "Misty mountains at dawn", tags: ["fog"], is_vertical: true, urls: { mp4: "https://x/a" } },
+    { id: "b", duration: 20, title: "Hiker on a ridge", tags: ["mountain"], is_vertical: true, urls: { mp4: "https://x/b" } },
+    { id: "c", duration: 20, title: "Forest", tags: [], is_vertical: true, is_ai_generated: true, urls: { mp4: "https://x/c" } },
+    { id: "d", duration: 6, title: "Lake", tags: [], is_vertical: true, urls: { mp4: "https://x/d" } },
+  ];
+  assert.equal(pickCoverr(cov).id, "a", "no people, no AI, long enough");
 });
 
 /** A fake network: answers in order, records the requests */

@@ -144,9 +144,10 @@ the meaning under it, the reference). 1080x1920, 30 fps, under a minute.
 small under each ayah. The caption for the post is written next to the video (`out.txt`). In Docker:
 `docker run --rm -v quran-data:/data -v "$PWD/out:/out" zrzur-quran-bot node src/video-cli.js ... --out /out/x.mp4`.
 
-**Footage.** With `PEXELS_API_KEY` (free, pexels.com/api) and/or `PIXABAY_API_KEY` (free,
-pixabay.com/api/docs) the bot takes calm nature clips from Pexels and Pixabay in turn (both
-licences: free use and editing, on social media too); without them, its photos. Never from
+**Footage.** With `COVERR_API_KEY` (coverr.co/developers), `PEXELS_API_KEY` (pexels.com/api)
+and/or `PIXABAY_API_KEY` (pixabay.com/api/docs), all free, the bot takes calm nature clips from
+them in turn, portrait first, no people, never AI-made; without keys, its photos. Coverr asks to
+be credited: the caption names it. Never from
 YouTube, TikTok or Instagram: their terms forbid it and the videos belong to their makers.
 
 **Publishing** (`src/social.js`), each platform on only when its keys are set. The accounts and
