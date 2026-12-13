@@ -278,7 +278,6 @@ export function lobbyOf(previous, langs, langRoles) {
   const question = {
     id: LANGUAGE_QUESTION,
     question: langs.map((l) => t("lobbyQuestion", l)).join(" · "),
-    description: langs.map((l) => t("lobbyQuestionHint", l)).join("\n"),
     options: langs.map((l) => ({ id: l, label: t("langName", l), role: langRoles[l] })),
   };
   return {
