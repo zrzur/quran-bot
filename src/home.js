@@ -4,15 +4,21 @@
 // each start, with one more room: the daily video's review.)
 //
 // In more than one language (Maher, 2026-12-13: "English people see everything in English,
-// Arabic people in Arabic"): a member picks a language with a button in the start room, gets
-// that language's role, and sees that language's rooms only; every post, panel, video reply and
-// command answer there is in that language. The recitation room is shared.
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, Permissions } from "@zrzur/sdk/bot";
+// Arabic people in Arabic"): each language has its own rooms and a role. Members choose their
+// language in the server's lobby (Zrzur's welcome page asks it when they first open the server,
+// and "Your interests" in the server menu any time after), get that language's role and see
+// that language's rooms only; every post, panel, video reply and command answer there is in it.
+//
+// Voice: the main bot recites in the first language's room. With helper bots (src/voices.js)
+// each other language's room has a voice around the clock too, and every language gets a
+// listening room where a helper comes when someone joins.
+import { Permissions } from "@zrzur/sdk/bot";
 import { LANGS, t } from "./i18n.js";
 
 const P = Permissions;
 const READ = P.ViewChannel + P.ReadMessageHistory;
 const WRITE = READ + P.SendMessage + P.SendEmbeds + P.UploadFiles + P.React;
+const LISTEN = P.ViewChannel + P.Connect;
 
 /** Each language's own rooms, named in that language */
 export const LANG_LAYOUT = [
@@ -38,42 +44,40 @@ export const LANG_LAYOUT = [
   },
   {
     category: "homeCatRecite",
-    channels: [{ key: "panel", name: "homePanelRoom", readOnly: true }],
+    channels: [
+      { key: "panel", name: "homePanelRoom", readOnly: true },
+      { key: "voice", name: "homeVoiceRoom", type: "Voice" },
+      { key: "listen", name: "homeListenRoom", type: "Voice", helpers: true },
+    ],
   },
 ];
 
-/** Rooms for everyone: the start room (with more than one language) and the recitation */
-const SHARED = [
-  { key: "start", name: "homeStartRoom", readOnly: true, multi: true },
-  { key: "voice", name: "homeVoiceRoom", type: "Voice" },
-];
 /** The reviewers' rooms, in the server's first language */
 const STAFF = [
   { key: "dailyReview", name: "homeDailyReviewRoom", ownerOnly: true },
   { key: "subReview", name: "homeSubReviewRoom" },
 ];
 
-/** Every room of a one-language server */
-export const LAYOUT = [...LANG_LAYOUT, { category: "homeCatRecite", channels: [SHARED[1]] }, { category: "homeCatStaff", channels: STAFF }];
+/** Every room of a one-language server (with helper bots) */
+export const LAYOUT = [...LANG_LAYOUT, { category: "homeCatStaff", channels: STAFF }];
 
-/** A name in two languages, as short as a room name must be (32) */
-const both = (key, langs) => {
-  const full = langs.map((l) => t(key, l)).join(" · ");
-  return full.length <= 32 ? full : t(key, langs[0]);
-};
+/** The lobby question's id: one per server */
+export const LANGUAGE_QUESTION = "language";
 
 /**
  * Build what is missing in a server and switch its features on.
- * @param langs  the languages, the first one the server's own; one language: no language roles
- * @returns the home setting: { shared: {key: id}, langs: {lang: {key: id}}, role, langRoles, missing }
+ * @param langs    the languages, the first one the server's own; one language: no language roles
+ * @param voices   the helper bots' pool (src/voices.js), or null
+ * @returns the home setting: { shared, langs: {lang: {key: id}}, role, langRoles, channels, missing }
  */
 export async function buildHome({
-  client, store, server, me, panels, stationFor, log = console,
+  client, store, server, me, panels, stationFor, voices = null, log = console,
   lang: asked = null, langs: askedLangs = null, city = "Makkah", country = "Saudi Arabia", owner = false,
 }) {
   const first = store.get(server, "lang", null) ?? asked ?? askedLangs?.[0] ?? "ar";
   const langs = [...new Set([first, ...(askedLangs ?? []).filter((l) => LANGS.includes(l))])];
   const multi = langs.length > 1;
+  const helpers = voices?.count ?? 0;
   if (!store.get(server, "lang", null)) store.set(server, "lang", first);
   const home = upgrade(store.get(server, "home", null), first);
   const info = await client.servers.fetch(server);
@@ -114,48 +118,66 @@ export async function buildHome({
     if (!ch) return null;
     const newId = ch._id ?? ch.id;
     place[room.key] = newId;
+    exists.add(newId);
     made += 1;
     // the bot may always write, post files and speak in its rooms
     await step(`rights ${room.key}`, () => client.channels.setMemberPermissions(newId, me, WRITE + (room.type === "Voice" ? P.Connect + P.Speak : 0)));
     return newId;
   };
-  const lock = async (id, room, { hidden = false, langRole = null } = {}) => {
+  /** Who may see and write: everyone, or (several languages) that language's members only */
+  const lock = async (id, room, langRole) => {
     if (!id) return;
-    if (hidden) {
-      // only the language's members (or the reviewers) see it
-      await step(`hidden ${room.key}`, () => client.channels.setPermissions(id, "default", 0, P.ViewChannel));
-      if (langRole) await step(`language ${room.key}`, () => client.channels.setPermissions(id, langRole, room.readOnly ? READ : WRITE, room.readOnly ? P.SendMessage : 0));
-    } else if (room.readOnly) {
-      await step(`read-only ${room.key}`, () => client.channels.setPermissions(id, "default", READ, P.SendMessage));
-    } else if (room.type === "Voice") {
-      // listen only: the recitation is the only voice
-      await step(`listen-only ${room.key}`, () => client.channels.setPermissions(id, "default", P.ViewChannel + P.Connect, P.Speak));
+    const voice = room.type === "Voice";
+    const allow = voice ? LISTEN : room.readOnly ? READ : WRITE;
+    // only the recitation speaks in voice rooms; read-only rooms are the bot's
+    const deny = voice ? P.Speak : room.readOnly ? P.SendMessage : 0;
+    if (multi) {
+      await step(`hidden ${room.key}`, () => client.channels.setPermissions(id, "default", 0, P.ViewChannel + deny));
+      if (langRole) await step(`language ${room.key}`, () => client.channels.setPermissions(id, langRole, allow, deny));
+    } else if (deny) {
+      await step(`rights ${room.key}`, () => client.channels.setPermissions(id, "default", allow, deny));
     }
   };
-
-  // for everyone: the start room (several languages) and the recitation
-  const shared = SHARED.filter((r) => multi || !r.multi);
-  if (shared.some((r) => !home.shared[r.key] || !exists.has(home.shared[r.key]))) {
-    const category = await step("category start", () => client.servers.ensureCategory(server, multi ? both("homeCatStart", langs) : t("homeCatRecite", first)));
-    for (const room of shared) {
-      const fresh = !home.shared[room.key] || !exists.has(home.shared[room.key]);
-      const id = await make(room, category, multi ? both(room.key === "voice" ? "homeVoiceShort" : room.name, langs) : t(room.name, first), home.shared);
-      if (fresh) await lock(id, room);
-    }
-  }
 
   // each language's rooms
   for (const l of langs) {
     const place = (home.langs[l] ??= {});
     for (const group of LANG_LAYOUT) {
-      const missing = group.channels.filter((c) => !place[c.key] || !exists.has(place[c.key]));
+      const wanted = group.channels.filter((c) => !c.helpers || helpers > 0);
+      const missing = wanted.filter((c) => !place[c.key] || !exists.has(place[c.key]));
       if (!missing.length) continue;
       const category = await step(`category ${group.category} ${l}`, () => client.servers.ensureCategory(server, t(group.category, l)));
       for (const room of missing) {
         const id = await make({ ...room, lang: l }, category, t(room.name, l), place);
-        await lock(id, room, { hidden: multi, langRole: home.langRoles[l] });
+        await lock(id, room, home.langRoles[l]);
       }
     }
+  }
+
+  // a server that had one language: its rooms now show only to that language's members
+  if (multi && !home.split) {
+    for (const l of langs) {
+      for (const group of LANG_LAYOUT) {
+        for (const room of group.channels) {
+          const id = home.langs[l]?.[room.key];
+          if (id && exists.has(id)) await lock(id, room, home.langRoles[l]);
+        }
+      }
+    }
+    home.split = true;
+    made += 1;
+  }
+  // the recitation room was for everyone: now it is the first language's
+  if (home.movedVoice) {
+    if (multi) await lock(home.movedVoice, LANG_LAYOUT[2].channels[1], home.langRoles[first]);
+    made += 1;
+  }
+  // the start room of the first two-language version: the lobby asks the language now
+  if (multi && home.shared.start) {
+    if (exists.has(home.shared.start)) await step("start room", () => client.channels.delete(home.shared.start));
+    delete home.shared.start;
+    home.chooser = null;
+    made += 1;
   }
 
   // the reviewers' rooms
@@ -171,23 +193,13 @@ export async function buildHome({
       }
     }
   }
-  // a server that had one language: its rooms now show only to that language's members
-  if (multi && !home.split) {
-    for (const l of langs) {
-      for (const group of LANG_LAYOUT) {
-        for (const room of group.channels) {
-          const id = home.langs[l]?.[room.key];
-          if (id && exists.has(id)) await lock(id, room, { hidden: true, langRole: home.langRoles[l] });
-        }
-      }
-    }
-    // the shared recitation room gets a name in each language
-    if (home.shared.voice) await step("voice name", () => client.channels.edit(home.shared.voice, { name: both("homeVoiceShort", langs) }));
-    home.split = true;
-    made += 1;
-  }
   store.set(server, "home", home);
-  if (made) await step("category order", () => orderCategories(client, server, langs, first, multi, multi ? shared.map((r) => home.shared[r.key]).filter(Boolean) : []));
+  if (made) await step("rooms in order", () => order(client, server, langs, first, home));
+
+  // the lobby asks the language
+  if (multi && Object.values(home.langRoles).every(Boolean)) {
+    await step("lobby", () => client.servers.rest.req("patch", `/servers/${server}`, { lobby: lobbyOf(info.lobby, langs, home.langRoles) }));
+  }
 
   // the features, once each (what an admin changes later with /setup stays)
   const main = home.langs[first] ?? {};
@@ -221,98 +233,123 @@ export async function buildHome({
       review: home.shared.subReview, reviewRole: home.role, perDay: 3,
     });
   }
-  const voice = home.shared.voice;
-  if (voice && store.get(server, "voice", null)?.channelId !== voice) await step("recitation", () => stationFor(server).start(voice));
+  // voice: the main bot in the first language's room; helpers in the others and where people listen
+  const rooms = {};
+  for (const l of langs) {
+    const ch = home.langs[l] ?? {};
+    if (l !== first && ch.voice) rooms[ch.voice] = { mode: "always", lang: l };
+    if (ch.listen) rooms[ch.listen] = { mode: "ondemand", lang: l };
+  }
+  store.set(server, "rooms", { ...(store.get(server, "rooms", {}) ?? {}), ...rooms });
+  if (main.voice && store.get(server, "voice", null)?.channelId !== main.voice) await step("recitation", () => stationFor(server).start(main.voice));
+  if (voices) await step("voices", () => voices.balance(server));
   if (main.panel && store.get(server, "panel", null)?.channel !== main.panel) await step("panel", () => panels.post(server, main.panel, true));
   for (const l of langs.slice(1)) {
     const id = home.langs[l]?.panel;
     if (id && !panels.extra(server).some((p) => p.channel === id)) await step(`panel ${l}`, () => panels.postExtra(server, id, l, true));
   }
 
-  // the welcome in each language, and the language buttons in the start room
+  // the welcome in each language
   for (const l of langs) {
     const ch = home.langs[l] ?? {};
     if (!ch.welcome || home.welcome[l]) continue;
     const sent = await step(`welcome ${l}`, () => client.messages.send(ch.welcome, {
       content: t("homeWelcome", l, {
         videos: `<#${ch.videos}>`, ayat: `<#${ch.ayat}>`, azkar: `<#${ch.azkar}>`, prayer: `<#${ch.prayer}>`,
-        inbox: `<#${ch.inbox}>`, gallery: `<#${ch.gallery}>`, panel: `<#${ch.panel}>`, voice: `<#${voice}>`, quiz: `<#${ch.quiz}>`,
+        inbox: `<#${ch.inbox}>`, gallery: `<#${ch.gallery}>`, panel: `<#${ch.panel}>`, voice: `<#${ch.voice}>`, quiz: `<#${ch.quiz}>`,
       }),
     }));
     if (sent) home.welcome[l] = sent._id ?? sent.id ?? true;
   }
-  if (multi && home.shared.start && !home.chooser) {
-    const sent = await step("language buttons", () => client.messages.send(home.shared.start, chooserMessage(langs)));
-    if (sent) home.chooser = sent._id ?? sent.id ?? true;
-  }
   store.set(server, "home", home);
 
-  log.info?.(`[${server}] home: ${made ? `${made} rooms made` : "nothing missing"} (${langs.join(", ")})`);
+  log.info?.(`[${server}] home: ${made ? `${made} changes` : "nothing missing"} (${langs.join(", ")})`);
   const wanted = [
-    ...shared.map((r) => home.shared[r.key]),
     ...staff.map((r) => home.shared[r.key]),
-    ...langs.flatMap((l) => LANG_LAYOUT.flatMap((g) => g.channels.map((c) => home.langs[l]?.[c.key]))),
+    ...langs.flatMap((l) => LANG_LAYOUT.flatMap((g) => g.channels.filter((c) => !c.helpers || helpers > 0).map((c) => home.langs[l]?.[c.key]))),
   ];
   // `channels`: the first language's rooms and the shared ones, as one map for callers
   return { ...home, channels: { ...home.shared, ...(home.langs[first] ?? {}) }, missing: wanted.filter((id) => !id) };
 }
 
-/** The start room's message: a word in each language and one button per language */
-export function chooserMessage(langs) {
+/** The lobby with the language question (what the server's managers set besides stays) */
+export function lobbyOf(previous, langs, langRoles) {
+  const prev = previous ?? {};
+  const question = {
+    id: LANGUAGE_QUESTION,
+    question: langs.map((l) => t("lobbyQuestion", l)).join(" · "),
+    description: langs.map((l) => t("lobbyQuestionHint", l)).join("\n"),
+    options: langs.map((l) => ({ id: l, label: t("langName", l), role: langRoles[l] })),
+  };
   return {
-    content: langs.map((l) => t("homeChoose", l)).join("\n\n"),
-    components: [
-      new ActionRowBuilder().addComponents(
-        ...langs.map((l) => new ButtonBuilder().setCustomId(`lang:${l}`).setLabel(t("langName", l)).setStyle(ButtonStyle.Primary)),
-      ),
-    ],
+    ...prev,
+    enabled: true,
+    tagline: prev.tagline ?? langs.map((l) => t("lobbyTagline", l)).join(" · ").slice(0, 120),
+    about: prev.about ?? langs.map((l) => t("lobbyAbout", l)).join("\n\n"),
+    accent: prev.accent ?? "#C9A961",
+    onboarding: [question, ...(prev.onboarding ?? []).filter((q) => q.id !== LANGUAGE_QUESTION)].slice(0, 5),
   };
 }
 
-/** The setting as it was before languages: its rooms were the first language's */
+/** The setting as it was before: its rooms were the first language's */
 function upgrade(home, first) {
   const fresh = { shared: {}, langs: {}, role: null, langRoles: {}, welcome: {}, chooser: null };
   if (!home) return fresh;
-  if (home.langs) return { ...fresh, ...home, welcome: typeof home.welcome === "object" && home.welcome ? home.welcome : {} };
-  const out = { ...fresh, role: home.role ?? null };
-  const own = {};
-  for (const [key, id] of Object.entries(home.channels ?? {})) {
-    if (["voice", "dailyReview", "subReview"].includes(key)) out.shared[key] = id;
-    else own[key] = id;
+  const out = home.langs
+    ? { ...fresh, ...home, shared: { ...home.shared }, langs: { ...home.langs }, welcome: typeof home.welcome === "object" && home.welcome ? home.welcome : {} }
+    : (() => {
+      const o = { ...fresh, role: home.role ?? null };
+      const own = {};
+      for (const [key, id] of Object.entries(home.channels ?? {})) {
+        if (["dailyReview", "subReview"].includes(key)) o.shared[key] = id;
+        else own[key] = id;
+      }
+      o.langs[first] = own;
+      if (home.welcome) o.welcome[first] = home.welcome;
+      return o;
+    })();
+  // the recitation room was shared: it is the first language's now
+  if (out.shared.voice) {
+    out.langs[first] = { ...(out.langs[first] ?? {}), voice: out.langs[first]?.voice ?? out.shared.voice };
+    out.movedVoice = out.shared.voice;
+    delete out.shared.voice;
   }
-  out.langs[first] = own;
-  if (home.welcome) out.welcome[first] = home.welcome;
   return out;
 }
 
-/** Start first, then each language's categories in turn, the reviewers' last */
-async function orderCategories(client, server, langs, first, multi, sharedIds = []) {
+/**
+ * Each language's categories in turn, the reviewers' last; every room in its own category
+ * (the recitation room of the first two-language version sat in a start category)
+ */
+async function order(client, server, langs, first, home) {
   const info = await client.servers.fetch(server);
   let cats = info.categories ?? [];
-  // the rooms for everyone sit in the start category
-  const startTitle = both("homeCatStart", langs);
-  if (sharedIds.length && cats.some((c) => c.title === startTitle)) {
-    cats = cats.map((c) => ({
-      ...c,
-      channels: c.title === startTitle
-        ? [...sharedIds, ...(c.channels ?? []).filter((id) => !sharedIds.includes(id))]
-        : (c.channels ?? []).filter((id) => !sharedIds.includes(id)),
-    }));
-  }
-  const titles = [
-    ...(multi ? [both("homeCatStart", langs)] : []),
-    ...langs.flatMap((l) => LANG_LAYOUT.map((g) => t(g.category, l))),
-    ...(multi ? [] : [t("homeCatRecite", first)]),
-    t("homeCatStaff", first),
-  ];
+  const recite = (l) => t("homeCatRecite", l);
+  // the rooms of each language's recitation category, in the layout's order
+  const reciteRooms = Object.fromEntries(langs.map((l) => [l, ["panel", "voice", "listen"].map((k) => home.langs[l]?.[k]).filter(Boolean)]));
+  const all = new Set(Object.values(reciteRooms).flat());
+  cats = cats
+    .map((c) => {
+      const l = langs.find((x) => recite(x) === c.title);
+      const rest = (c.channels ?? []).filter((id) => !all.has(id));
+      return { ...c, channels: l ? [...reciteRooms[l], ...rest] : rest };
+    })
+    // a category left empty by the move (the old start category) goes
+    .filter((c) => c.channels.length || langs.some((l) => LANG_LAYOUT.some((g) => t(g.category, l) === c.title)) || c.title === t("homeCatStaff", first));
+  const titles = [...langs.flatMap((l) => LANG_LAYOUT.map((g) => t(g.category, l))), t("homeCatStaff", first)];
   const rank = (c) => titles.indexOf(c.title);
   const sorted = [...cats].sort((a, b) => rank(a) - rank(b));
-  if (!sharedIds.length && sorted.every((c, k) => c === cats[k])) return;
   await client.servers.rest.req("patch", `/servers/${server}`, { categories: sorted });
+  // the old shared recitation room takes its language's name
+  if (home.movedVoice) {
+    await client.channels.edit(home.movedVoice, { name: t("homeVoiceRoom", first) }).catch(() => {});
+    delete home.movedVoice;
+  }
 }
 
 /**
- * A language button: the member gets that language's role and loses the others'.
+ * A language button of the first two-language version (its message is gone with its room):
+ * the member gets that language's role and loses the others'.
  * @returns the language chosen, or null
  */
 export async function chooseLanguage({ client, store, server, user, lang }) {

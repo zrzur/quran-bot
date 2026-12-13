@@ -123,8 +123,9 @@ export class Panels {
    * @param stationFor (serverId, create) => Station
    * @param langOf     (serverId) => language of the server's posts
    */
-  constructor({ client, store, quran, stationFor, langOf, appUrl, log = console }) {
-    Object.assign(this, { client, store, quran, stationFor, langOf, appUrl, log });
+  constructor({ client, store, quran, stationFor, langOf, appUrl, log = console, stationOf = null }) {
+    // stationOf (serverId, lang): the station a language's panel shows (its own room's), or null
+    Object.assign(this, { client, store, quran, stationFor, langOf, appUrl, log, stationOf });
     this.timers = new Map();
     this.busy = new Map(); // serverId → promise of the edit running now
   }
@@ -150,7 +151,7 @@ export class Panels {
   view(serverId, lang = null) {
     const cfg = this.config(serverId) ?? {};
     return panelView({
-      station: this.stationFor(serverId, false), quran: this.quran, lang: lang ?? this.langOf(serverId),
+      station: (lang && this.stationOf?.(serverId, lang)) || this.stationFor(serverId, false), quran: this.quran, lang: lang ?? this.langOf(serverId),
       everyone: !!cfg.everyone, serverId, appUrl: this.appUrl,
     });
   }

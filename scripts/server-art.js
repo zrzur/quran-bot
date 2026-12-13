@@ -1,6 +1,7 @@
 // The Quran server's icon and banner (Maher, 2026-12-13), drawn here so they can be made again:
 //   node scripts/server-art.js <out dir>   → icon.png (1024²) and banner.png (1600×900)
 //   node scripts/server-art.js --apply <server id> ["name"]   → set them on the server
+//   node scripts/server-art.js --avatars   → the bots' pictures (main, then each helper with its number)
 // Deep green and gold like the bot's cards; the star is the eight-pointed Rub el Hizb, no crosses.
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -57,6 +58,10 @@ function background(ctx, w, h) {
 }
 
 export function icon(size = 1024) {
+  return icon.canvas(size).toBuffer("image/png");
+}
+
+icon.canvas = (size = 1024) => {
   const c = createCanvas(size, size);
   const ctx = c.getContext("2d");
   background(ctx, size, size);
@@ -92,6 +97,40 @@ export function icon(size = 1024) {
   ctx.shadowColor = "rgba(0,0,0,0.5)";
   ctx.shadowBlur = size / 60;
   ctx.fillText("القرآن", m, m + size * 0.02);
+  return c;
+};
+
+const ARABIC_DIGITS = "٠١٢٣٤٥٦٧٨٩";
+
+/**
+ * A bot's picture: the icon's star; a helper voice (n ≥ 2) carries its number in a gold medallion
+ * at the bottom, so "Quran 2" and "Quran 3" are told apart in a voice room
+ */
+export function avatar(n = 1, size = 512) {
+  const c = createCanvas(size, size);
+  const ctx = c.getContext("2d");
+  ctx.drawImage(icon.canvas(size), 0, 0);
+  if (n < 2) return c.toBuffer("image/png");
+  const r = size * 0.15;
+  const x = size / 2;
+  const y = size * 0.8;
+  ctx.save();
+  ctx.shadowColor = "rgba(0,0,0,0.5)";
+  ctx.shadowBlur = size / 40;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fillStyle = goldFill(ctx, x - r, y - r, x + r, y + r);
+  ctx.fill();
+  ctx.restore();
+  ctx.beginPath();
+  ctx.arc(x, y, r * 0.84, 0, Math.PI * 2);
+  ctx.fillStyle = DEEP;
+  ctx.fill();
+  ctx.fillStyle = goldFill(ctx, x, y - r, x, y + r);
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = `${Math.round(r * 1.25)}px "Amiri Bold"`;
+  ctx.fillText(String(n).replace(/\d/g, (d) => ARABIC_DIGITS[d]), x, y + r * 0.08);
   return c.toBuffer("image/png");
 }
 
@@ -160,7 +199,25 @@ async function apply(server, name) {
   console.log(`server ${server}: name, icon and banner set`);
 }
 
-if (process.argv[2] === "--apply") {
+/**
+ * Give the main bot and its helper voices their pictures:
+ *   ZRZUR_BOT_TOKEN=… QURAN_HELPER_TOKENS=… node scripts/server-art.js --avatars
+ */
+async function avatars() {
+  const { Client } = await import("@zrzur/sdk/bot");
+  const tokens = [process.env.ZRZUR_BOT_TOKEN, ...String(process.env.QURAN_HELPER_TOKENS ?? "").split(",").map((x) => x.trim())].filter(Boolean);
+  for (const [k, token] of tokens.entries()) {
+    const api = new Client({ token, apiUrl: process.env.ZRZUR_API_URL }).servers.rest;
+    const id = await api.uploadFile("avatars", avatar(k + 1), `quran-${k + 1}.png`, "image/png");
+    await api.req("patch", "/users/@me", { avatar: id });
+    console.log(`bot ${k + 1}: picture set`);
+  }
+}
+
+if (process.argv[2] === "--avatars") {
+  await avatars();
+  process.exit(0);
+} else if (process.argv[2] === "--apply") {
   await apply(process.argv[3], process.argv[4] ?? "القرآن الكريم | Holy Quran");
   process.exit(0);
 } else if (process.argv[1]?.endsWith("server-art.js")) {
@@ -168,5 +225,6 @@ if (process.argv[2] === "--apply") {
   await mkdir(out, { recursive: true });
   await writeFile(join(out, "icon.png"), icon());
   await writeFile(join(out, "banner.png"), banner());
+  for (const n of [1, 2, 3]) await writeFile(join(out, `avatar-${n}.png`), avatar(n));
   console.log(`icon.png and banner.png in ${out}`);
 }

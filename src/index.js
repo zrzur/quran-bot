@@ -24,6 +24,7 @@ import { Panels, findSurah } from "./panel.js";
 import { render as renderAnyCard } from "./cards.js";
 import { BOT, DailyVideos, videoConfig } from "./daily.js";
 import { buildHome, chooseLanguage } from "./home.js";
+import { Voices, loginHelpers } from "./voices.js";
 import { findCities, splitCity } from "./cities.js";
 import { Submissions } from "./submissions.js";
 import { Footage } from "./footage.js";
@@ -119,7 +120,44 @@ const panels = new Panels({
   client, store, quran, log, appUrl: APP_URL,
   stationFor: (serverId, create) => stationFor(serverId, create),
   langOf: (serverId) => scheduler.lang(serverId),
+  // another language's panel shows the recitation of that language's room
+  stationOf: (serverId, lang) => (lang === scheduler.lang(serverId) ? null : voices.roomOf(serverId, lang)?.station ?? null),
 });
+
+// Helper bots: voices only. The main bot sends a free one to a Quran room when someone comes in
+// (src/voices.js); their tokens are QURAN_HELPER_TOKENS, comma-separated
+const HELPER_TOKENS = String(env.QURAN_HELPER_TOKENS ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+const voices = new Voices({
+  client, store, log, ffmpeg: FFMPEG, appUrl: APP_URL,
+  voiceStates: () => client._voiceStates,
+  mainId: () => client.user?._id ?? client.user?.id,
+  onChange: (server) => panels.schedule(server),
+});
+client.on?.("voiceStateUpdate", (before, after) => {
+  const server = after?.guild?.id ?? before?.guild?.id;
+  if (server) voices.onVoice(server, [before?.channelId, after?.channelId]);
+});
+client.on?.("guildMemberAdd", (member) => member?.guild?.id && voices.forget(member.guild.id));
+
+/** The voice room a person is in now, if any */
+function voiceRoomOf(userId) {
+  for (const [channelId, users] of client._voiceStates ?? []) if (users.has(userId)) return channelId;
+  return null;
+}
+/**
+ * The station a command or a panel button acts on: the room the person listens in, if a helper
+ * recites there; else the room of the panel's (or room's) language; else the main bot's
+ */
+function stationOfInteraction(i) {
+  const here = voiceRoomOf(i.user?.id);
+  if (here && voices.stationIn(here)) return voices.stationIn(here);
+  const lang = store.get(i.serverId, "chanlang", {})?.[i.channelId];
+  if (lang && lang !== scheduler.lang(i.serverId)) {
+    const own = voices.roomOf(i.serverId, lang)?.station;
+    if (own) return own;
+  }
+  return stationFor(i.serverId);
+}
 
 // ---- stations: one per server --------------------------------------------------------------
 const stations = new Map();
@@ -455,14 +493,27 @@ client.command("quran", guard(async (i) => {
   const lang = langOf(i);
   if (!i.serverId) return say(i, t("needServer", lang));
   const action = i.subcommand;
-  if (action === "now") return say(i, nowText(stationFor(i.serverId, false), lang));
+  if (action === "now") return say(i, nowText(stationOfInteraction(i), lang));
   if (!canManage(i)) return say(i, t("notAllowed", lang));
   log.info(`[${i.serverId}] /quran ${action} by ${i.user?.id}`);
-  const station = stationFor(i.serverId);
+  let station = stationOfInteraction(i);
 
   switch (action) {
     case "start": {
       const chosen = i.option("channel") ? String(i.option("channel")) : null;
+      const main = stationFor(i.serverId);
+      // the main bot recites somewhere else already: a helper bot takes this room
+      if (chosen && voices.count && main.state.enabled && main.state.channelId && main.state.channelId !== chosen) {
+        voices.setRoom(i.serverId, chosen, "always", lang);
+        voices.forget(i.serverId);
+        await voices.balance(i.serverId);
+        if (voices.stationIn(chosen)) return say(i, t("startedHelper", lang, { channel: mention(chosen) }));
+        const add = await voices.missing(i.serverId);
+        return say(i, add.length
+          ? t("addHelpers", lang, { links: add.map((h) => `[${h.name}](${h.url})`).join(" · ") })
+          : t("noFreeVoice", lang));
+      }
+      station = main;
       const channelId = chosen ?? station.state.channelId;
       if (!channelId) return say(i, t("noVoiceChannel", lang));
       const warning = chosen ? await voiceWarning(chosen) : null;
@@ -472,9 +523,17 @@ client.command("quran", guard(async (i) => {
       if (warning === "maker") text += "\n⚠ This channel makes a new room for each member; pick a normal voice channel.";
       return say(i, text);
     }
-    case "stop":
-      await station.stop();
+    case "stop": {
+      // a helper's room: the helper leaves and the room is no longer served
+      const helperRoom = [...voices.stations].find(([, s]) => s.station === station)?.[0];
+      if (helperRoom) {
+        voices.setRoom(i.serverId, helperRoom, null);
+        await voices.balance(i.serverId);
+      } else {
+        await station.stop();
+      }
       return say(i, t("stoppedNow", lang));
+    }
     case "surah": {
       const n = surahOf(i);
       if (!n) return say(i, nowText(station, lang));
@@ -698,7 +757,7 @@ client.command("setup", needQuran(async (i) => {
       try {
         const second = i.option("second");
         const langs = server === HOME ? HOME_LANGS : [postLang, ...(second && LANGS.includes(String(second)) ? [String(second)] : [])];
-        home = await buildHome({ client, store, server, me: client.user?._id ?? client.user?.id, panels, stationFor, log, lang: postLang, langs, city, country, owner: server === HOME });
+        home = await buildHome({ client, store, server, me: client.user?._id ?? client.user?.id, panels, stationFor, voices, log, lang: postLang, langs, city, country, owner: server === HOME });
       } catch (error) {
         log.warn(`[${server}] /setup server: ${error.message}`);
         return i.editReply({ content: t("createFailed", lang) });
@@ -974,7 +1033,7 @@ client.component("panel:", guard(async (i) => {
   if (!server) return say(i, t("needServer", lang));
   const cfg = store.get(server, "panel") ?? {};
   if (!cfg.everyone && !canManage(i)) return say(i, t("notAllowed", lang));
-  const station = stationFor(server);
+  const station = stationOfInteraction(i);
   const action = parts(i)[1];
   log.info(`[${server}] panel ${action} by ${i.user?.id}`);
   switch (action) {
@@ -1026,7 +1085,7 @@ client.modal("panel-surah", guard(async (i) => {
   if (!cfg.everyone && !canManage(i)) return say(i, t("notAllowed", lang));
   const n = findSurah(i.fields.getTextInputValue("surah"));
   if (!n) return say(i, t("unknownSurah", lang));
-  const station = stationFor(server);
+  const station = stationOfInteraction(i);
   station.playSurah(n);
   if (!station.state.enabled && station.state.channelId) await station.start();
   log.info(`[${server}] panel surah ${n} by ${i.user?.id}`);
@@ -1088,6 +1147,13 @@ for (const { server, value } of store.all("voice")) {
   if (value?.channelId && value.enabled) void stationFor(server).start();
 }
 void showStatus();
+if (HELPER_TOKENS.length) {
+  voices.helpers = await loginHelpers({ tokens: HELPER_TOKENS, Client, apiUrl: env.ZRZUR_API_URL, wsUrl: env.ZRZUR_WS_URL, log, status: t("helperStatus", STATUS_LANG) });
+  log.info(`${voices.count} helper voice${voices.count === 1 ? "" : "s"}`);
+}
+// a room left empty is freed a minute later: look every 20 seconds
+setInterval(() => void voices.balanceAll(), 20_000).unref?.();
+setTimeout(() => void voices.balanceAll(), 8_000).unref?.();
 
 // The texts load in the background; commands that need them say so until then
 (async () => {
@@ -1106,7 +1172,7 @@ void showStatus();
   panels.refreshAll();
   if (HOME) {
     try {
-      const home = await buildHome({ client, store, server: HOME, me: client.user?._id ?? client.user?.id, panels, stationFor, log, langs: HOME_LANGS, owner: true });
+      const home = await buildHome({ client, store, server: HOME, me: client.user?._id ?? client.user?.id, panels, stationFor, voices, log, langs: HOME_LANGS, owner: true });
       // the daily video is reviewed in the bot's own server unless .env names another room
       daily.config.review ??= home.shared.dailyReview ?? null;
       daily.config.reviewRole = home.role ?? null;
@@ -1129,6 +1195,7 @@ async function shutdown(signal) {
   daily.stop();
   await Promise.all([...stations.values()].map((s) => s.close()));
   await Promise.all([...stations.values()].map((s) => s.running?.catch(() => {})));
+  await voices.close();
   store.close();
   try { await dispose(); } catch {}
   process.exit(0);
