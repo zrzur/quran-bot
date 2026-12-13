@@ -1,12 +1,12 @@
 {
   "name": "zrzur-quran-bot",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "license": "AGPL-3.0-only",
-  "description": "Plays the Quran around the clock in a Zrzur voice channel",
+  "description": "Quran bot for Zrzur: recitation in voice, Quran text and tafsir, mushaf, azkar, prayer times, quiz",
   "type": "module",
   "main": "src/index.js",
-  "engines": { "node": ">=22.3" },
+  "engines": { "node": ">=22.13" },
   "scripts": {
     "start": "node src/index.js",
     "check": "node --check src/index.js && node --test test/*.test.js"

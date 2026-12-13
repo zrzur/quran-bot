@@ -1,26 +1,41 @@
-// Quran bot for Zrzur: recites the Quran in one voice channel, around the clock.
+// Quran bot for Zrzur: Quran recitation around the clock in voice channels, the Quran text with
+// translations and tafsir, the Madinah mushaf, azkar, duas, prayer times, adhan notices,
+// automatic posts and a quiz with points. Every server sets it up for itself.
 //
-//   ZRZUR_BOT_TOKEN=... QURAN_CHANNEL_ID=... node src/index.js
+//   ZRZUR_BOT_TOKEN=... node src/index.js
 //
 // See README.md for every setting.
-import { Client, Permissions } from "@zrzur/sdk/bot";
+import { join } from "node:path";
+import { readFile } from "node:fs/promises";
+import {
+  Client, LabelBuilder, ModalBuilder, Permissions, TextInputStyle, EmbedBuilder,
+} from "@zrzur/sdk/bot";
 import { dispose } from "@livekit/rtc-node";
+import { Store } from "./db.js";
+import { Quran } from "./quran.js";
+import { Azkar, MORNING_EVENING } from "./azkar.js";
+import { PrayerTimes, METHODS, hijri } from "./prayer.js";
+import { loadNames } from "./names.js";
 import { Station } from "./station.js";
-import { RECITER_IDS, RECITERS } from "./reciters.js";
-import { localizations, pickLang, reciterName, surahName, t, CMD } from "./i18n.js";
+import { Scheduler, EVERY, FEATURES } from "./scheduler.js";
+import { Quizzes } from "./quiz.js";
+import { findRadios, findReciters, knownReciter, loadCatalogue, radio, radioLabel } from "./reciters.js";
+import { SURAHS } from "./surahs.js";
+import { CMD, LANGS, interval, localizations, pickLang, reciterName, surahName, t } from "./i18n.js";
+import {
+  COLOR, TASBIH, ayahView, azkarView, duasView, helpView, mushafView, namesView, prayerView,
+  remember, searchView, tafsirView, tasbihView,
+} from "./views.js";
 
 const env = process.env;
-const required = (name) => {
-  if (!env[name]) {
-    console.error(`${name} is not set (see README.md)`);
-    process.exit(1);
-  }
-  return env[name];
-};
-
-const TOKEN = required("ZRZUR_BOT_TOKEN");
-const CHANNEL_ID = required("QURAN_CHANNEL_ID");
+if (!env.ZRZUR_BOT_TOKEN) {
+  console.error("ZRZUR_BOT_TOKEN is not set (see README.md)");
+  process.exit(1);
+}
+const DATA_DIR = env.QURAN_DATA_DIR ?? "./data";
+const CACHE_DIR = join(DATA_DIR, "cache");
 const STATUS_LANG = pickLang(env.QURAN_STATUS_LANG ?? "ar");
+const FFMPEG = env.FFMPEG_PATH ?? "ffmpeg";
 
 const log = {
   info: (m) => console.log(new Date().toISOString(), "info ", m),
@@ -28,180 +43,689 @@ const log = {
   error: (m) => console.error(new Date().toISOString(), "error", m),
 };
 
-const client = new Client({ token: TOKEN, apiUrl: env.ZRZUR_API_URL, wsUrl: env.ZRZUR_WS_URL });
+const store = new Store(join(DATA_DIR, "quran-bot.sqlite"));
+const quran = new Quran({ cacheDir: CACHE_DIR, log });
+const azkar = new Azkar({ cacheDir: CACHE_DIR, log });
+const prayer = new PrayerTimes({ log });
+let names = [];
+
+const client = new Client({
+  token: env.ZRZUR_BOT_TOKEN,
+  apiUrl: env.ZRZUR_API_URL,
+  wsUrl: env.ZRZUR_WS_URL,
+  onError: (error) => log.error(`handler: ${error?.stack ?? error}`),
+});
 client.on?.("error", (error) => log.error(`gateway: ${error?.message ?? error}`));
 
-const station = new Station({
-  voice: client.voice,
-  channelId: CHANNEL_ID,
-  stateFile: env.QURAN_STATE_FILE ?? "./data/state.json",
-  ffmpeg: env.FFMPEG_PATH ?? "ffmpeg",
-  log,
-});
+const scheduler = new Scheduler({ client, store, quran, azkar, prayer, log });
+const quizzes = new Quizzes({ client, quran, store, log });
 
-// First start only: settings from the environment. After that the saved state wins,
-// so what moderators chose survives a restart.
-const envDefaults = {};
-if (env.QURAN_RECITER) envDefaults.reciter = env.QURAN_RECITER;
-if (env.QURAN_VOLUME) envDefaults.volume = Number(env.QURAN_VOLUME);
-await station.load(envDefaults);
+// ---- stations: one per server --------------------------------------------------------------
+const stations = new Map();
 
-// ---- status text: "القرآن الكريم: سورة الفاتحة، مشاري راشد العفاسي" ----------------
+function stationFor(serverId, create = true) {
+  let station = stations.get(serverId);
+  if (!station && create) {
+    station = new Station({
+      serverId,
+      state: store.get(serverId, "voice", {}),
+      voice: client.voice,
+      save: (state) => store.set(serverId, "voice", state),
+      ffmpeg: FFMPEG,
+      log,
+    });
+    station.onChange(() => void showStatus());
+    stations.set(serverId, station);
+  }
+  return station;
+}
+
+// ---- status text: the surah now playing when one server listens, else the help hint -----------
 let lastStatus = "";
 async function showStatus() {
-  const s = station.state;
-  const text = s.enabled
-    ? t("status", STATUS_LANG, {
-        surah: surahName(s.surah, STATUS_LANG),
-        reciter: reciterName(station.currentReciter, STATUS_LANG),
-      })
-    : t("stopped", STATUS_LANG);
+  const playing = [...stations.values()].filter((s) => s.state.enabled && s.state.channelId);
+  let text = t("statusIdle", STATUS_LANG);
+  if (playing.length === 1) {
+    const s = playing[0];
+    text = s.state.radio
+      ? t("radioSet", STATUS_LANG, { radio: radioLabel(s.state.radio, STATUS_LANG) })
+      : t("status", STATUS_LANG, { surah: surahName(s.state.surah, STATUS_LANG), reciter: reciterName(s.currentReciter, STATUS_LANG) });
+  }
   if (text === lastStatus || !client.user) return;
   lastStatus = text;
   try {
-    await client.user.setPresence({ status: s.enabled ? "online" : "idle", activities: [{ name: text.slice(0, 128) }] });
+    await client.user.setPresence({ status: "online", activities: [{ name: text.slice(0, 128) }] });
   } catch (error) {
     lastStatus = "";
     log.warn(`could not set status: ${error.message}`);
   }
 }
-station.onChange(() => void showStatus());
 
-// ---- commands -------------------------------------------------------------------------
-let serverId = null; // the server of the voice channel; commands elsewhere are refused
-
-const desc = (key) => ({ description: CMD[key][0], description_localizations: localizations(key) });
+// ---- command definitions -------------------------------------------------------------------
+const d = (key) => ({ description: CMD[key][0], description_localizations: localizations(key) });
+const opt = (type, name, key, extra = {}) => ({ type, name, ...d(key), ...extra });
+const sub = (name, key, options = []) => ({ type: "SubCommand", name, ...d(key), options });
+const privateOpt = opt("Boolean", "private", "private");
+const surahOpt = (required = true) => opt("Integer", "surah", "surahOpt", { required, autocomplete: true, min_value: 1, max_value: 114 });
+const ayahOpt = () => opt("Integer", "ayah", "ayahNum", { required: true, min_value: 1, max_value: 286 });
+const localized = (key) => Object.fromEntries(LANGS.slice(1).map((l) => [l, t(key, l)]));
+const everyChoices = EVERY.map((m) => ({
+  name: interval(m, "en"),
+  name_localizations: Object.fromEntries(LANGS.slice(1).map((l) => [l, interval(m, l)])),
+  value: m,
+}));
+const methodChoices = METHODS.map((m) => ({ name: m.name, value: m.id }));
+const auto = (name, key) =>
+  sub(name, key, [
+    opt("Channel", "channel", "channelText", { required: true, channel_types: ["Text"] }),
+    opt("Integer", "every", "every", { required: true, choices: everyChoices }),
+    opt("Role", "role", "role"),
+  ]);
 
 const COMMANDS = [
   {
-    name: "quran",
-    ...desc("quran"),
+    name: "quran", ...d("quran"),
     options: [
-      { type: "SubCommand", name: "start", ...desc("start") },
-      { type: "SubCommand", name: "stop", ...desc("stop") },
-      {
-        type: "SubCommand", name: "surah", ...desc("surah"),
-        options: [{ type: "Integer", name: "number", ...desc("number"), required: true, min_value: 1, max_value: 114 }],
-      },
-      {
-        type: "SubCommand", name: "reciter", ...desc("reciter"),
-        options: [{
-          type: "String", name: "who", ...desc("who"), required: true,
-          choices: [...RECITER_IDS, "rotate"].map((id) => ({
-            name: reciterName(id, "en"),
-            name_localizations: { ar: reciterName(id, "ar") },
-            value: id,
-          })),
-        }],
-      },
-      { type: "SubCommand", name: "next", ...desc("next") },
-      {
-        type: "SubCommand", name: "volume", ...desc("volume"),
-        options: [{ type: "Integer", name: "percent", ...desc("percent"), required: true, min_value: 0, max_value: 100 }],
-      },
-      { type: "SubCommand", name: "now", ...desc("now") },
-      {
-        type: "SubCommand", name: "247", ...desc("247"),
-        options: [{ type: "Boolean", name: "on", ...desc("on"), required: true }],
-      },
+      sub("start", "start", [opt("Channel", "channel", "channelVoice", { channel_types: ["Voice"] })]),
+      sub("stop", "stop"),
+      sub("surah", "surah", [surahOpt()]),
+      sub("reciter", "reciter", [opt("String", "who", "who", { required: true, autocomplete: true })]),
+      sub("radio", "radio", [opt("String", "station", "station", { required: true, autocomplete: true })]),
+      sub("next", "next"),
+      sub("previous", "previous"),
+      sub("volume", "volume", [opt("Integer", "percent", "percent", { required: true, min_value: 0, max_value: 100 })]),
+      sub("now", "now"),
+      sub("247", "247", [opt("Boolean", "on", "onOff", { required: true })]),
     ],
   },
+  {
+    name: "ayah", ...d("ayah"),
+    options: [sub("show", "show", [surahOpt(), ayahOpt(), privateOpt]), sub("random", "random", [privateOpt])],
+  },
+  { name: "tafsir", ...d("tafsir"), options: [surahOpt(), ayahOpt(), privateOpt] },
+  { name: "search", ...d("search"), options: [opt("String", "query", "query", { required: true, min_length: 2, max_length: 100 }), privateOpt] },
+  {
+    name: "mushaf", ...d("mushaf"),
+    options: [opt("Integer", "page", "pageOpt", { min_value: 1, max_value: 604 }), surahOpt(false), privateOpt],
+  },
+  { name: "azkar", ...d("azkar"), options: [opt("Integer", "chapter", "chapter", { autocomplete: true }), privateOpt] },
+  { name: "duas", ...d("duas"), options: [privateOpt] },
+  {
+    name: "prayer", ...d("prayer"),
+    options: [
+      opt("String", "city", "city", { required: true, max_length: 80 }),
+      opt("String", "country", "country", { max_length: 80 }),
+      opt("Integer", "method", "method", { choices: methodChoices }),
+      privateOpt,
+    ],
+  },
+  { name: "hijri", ...d("hijri"), options: [privateOpt] },
+  { name: "names", ...d("names"), options: [privateOpt] },
+  {
+    name: "tasbih", ...d("tasbih"),
+    options: [opt("Integer", "dhikr", "dhikr", { choices: TASBIH.map((z, k) => ({ name: z, value: k })) })],
+  },
+  {
+    name: "quiz", ...d("quiz"),
+    options: [
+      sub("start", "quizStart", [
+        opt("Integer", "rounds", "rounds", { min_value: 1, max_value: 20 }),
+        opt("Integer", "seconds", "seconds", { min_value: 10, max_value: 60 }),
+      ]),
+      sub("stop", "quizStop"),
+      sub("points", "points", [opt("User", "user", "user")]),
+      sub("top", "top"),
+    ],
+  },
+  {
+    name: "setup", ...d("setup"),
+    options: [
+      auto("azkar", "setAzkar"),
+      auto("duas", "setDuas"),
+      auto("ayat", "setAyat"),
+      sub("adhan", "setAdhan", [
+        opt("Channel", "channel", "channelText", { required: true, channel_types: ["Text"] }),
+        opt("String", "city", "city", { required: true, max_length: 80 }),
+        opt("String", "country", "country", { max_length: 80 }),
+        opt("Integer", "method", "method", { choices: methodChoices }),
+        opt("Role", "role", "role"),
+        opt("Boolean", "morning_evening", "morningEvening"),
+      ]),
+      sub("off", "setOff", [
+        opt("String", "feature", "feature", {
+          required: true,
+          choices: [...FEATURES, "adhan", "voice"].map((f) => ({ name: t(`feat_${f}`, "en"), name_localizations: localized(`feat_${f}`), value: f })),
+        }),
+      ]),
+      sub("language", "setLanguage", [
+        opt("String", "language", "language", { required: true, choices: LANGS.map((l) => ({ name: t("langName", l), value: l })) }),
+      ]),
+      sub("show", "setShow"),
+    ],
+  },
+  { name: "help", ...d("help") },
 ];
 
-function nowText(lang) {
-  const s = station.state;
-  if (!s.enabled) return t("stopped", lang);
+// ---- helpers ----------------------------------------------------------------------------------
+const langOf = (i) => pickLang(i.locale);
+const isPrivate = (i, fallback = false) => {
+  const v = i.option("private");
+  return v === undefined || v === null ? fallback : v === true;
+};
+const answer = (i, message, ephemeral) => i.reply({ ...message, ephemeral });
+const say = (i, content) => i.reply({ content, ephemeral: true });
+const canManage = (i) => i.has(Permissions.ManageChannel);
+const optionNumber = (i, name) => {
+  const v = i.option(name);
+  return v === undefined || v === null || v === "" ? null : Number(v);
+};
+const mention = (id) => `<#${id}>`;
+
+/** Run a handler; anything that throws gets a short answer instead of silence */
+const guard = (fn) => async (i) => {
+  try {
+    await fn(i);
+  } catch (error) {
+    log.error(`${i.commandName ?? i.customId ?? "interaction"}: ${error?.stack ?? error}`);
+    try {
+      if (i.deferred && !i.replied) await i.editReply({ content: t("failed", langOf(i)) });
+      else if (!i.replied) await say(i, t("failed", langOf(i)));
+    } catch {
+      /* the interaction is gone */
+    }
+  }
+};
+const needQuran = (fn) => guard(async (i) => {
+  if (!quran.ready) return say(i, t("notReady", langOf(i)));
+  return fn(i);
+});
+
+const surahOf = (i) => {
+  const n = optionNumber(i, "surah");
+  return Number.isInteger(n) && n >= 1 && n <= 114 ? n : null;
+};
+
+// ---- autocomplete --------------------------------------------------------------------------------
+function surahChoices(i) {
+  const lang = langOf(i);
+  const q = String(i.focused?.value ?? "").trim().toLocaleLowerCase();
+  const hits = [];
+  for (let n = 1; n <= 114 && hits.length < 25; n++) {
+    const [ar, latin] = SURAHS[n - 1];
+    if (!q || String(n) === q || ar.includes(q) || latin.toLocaleLowerCase().includes(q)) {
+      hits.push({ name: `${n}. ${lang === "ar" ? ar : `${latin} · ${ar}`}`, value: n });
+    }
+  }
+  return hits;
+}
+for (const command of ["quran", "ayah", "tafsir", "mushaf"]) client.autocomplete(command, "surah", surahChoices);
+
+client.autocomplete("quran", "who", (i) => {
+  const lang = langOf(i);
+  const q = String(i.focused?.value ?? "");
+  const list = findReciters(q, lang, 24).map((r) => ({ name: r.name, value: r.id }));
+  if (!q) list.unshift({ name: t("rotate", lang), value: "rotate" });
+  return list.slice(0, 25);
+});
+client.autocomplete("quran", "station", (i) =>
+  findRadios(i.focused?.value, langOf(i)).map((r) => ({ name: r.name, value: r.id })),
+);
+client.autocomplete("azkar", "chapter", (i) =>
+  azkar.find(i.focused?.value, langOf(i)).map((c) => ({ name: `${c.id}. ${c.title}`.slice(0, 100), value: c.id })),
+);
+
+// ---- /quran: the voice station ---------------------------------------------------------------------
+function nowText(station, lang) {
+  const s = station?.state;
+  if (!s?.enabled || !s.channelId) return t("stopped", lang);
+  if (s.radio) return t("nowRadio", lang, { radio: radioLabel(s.radio, lang), value: s.volume });
   return t("now", lang, {
-    surah: surahName(s.surah, lang),
-    n: s.surah,
-    reciter: reciterName(station.currentReciter, lang),
-    value: s.volume,
+    surah: surahName(s.surah, lang), n: s.surah, reciter: reciterName(station.currentReciter, lang), value: s.volume,
   });
 }
 
-client.command("quran", async (i) => {
-  const lang = pickLang(i.locale);
-  const reply = (content) => i.reply({ content, ephemeral: true });
-  const sub = i.subcommand;
+/** Voice channels where the bot cannot simply be heard */
+async function voiceWarning(channelId) {
+  try {
+    const channel = await client.rest.get(`/channels/${channelId}`);
+    if (channel.voice?.stage) return "stage";
+    if (channel.voice?.maker) return "maker";
+  } catch (error) {
+    log.warn(`could not read channel ${channelId}: ${error.message}`);
+  }
+  return null;
+}
 
-  if (serverId && i.serverId !== serverId) return reply(t("wrongServer", lang));
-  if (sub === "now") return reply(nowText(lang));
-  if (!i.has(Permissions.ManageChannel)) return reply(t("notAllowed", lang));
+client.command("quran", guard(async (i) => {
+  const lang = langOf(i);
+  if (!i.serverId) return say(i, t("needServer", lang));
+  const action = i.subcommand;
+  if (action === "now") return say(i, nowText(stationFor(i.serverId, false), lang));
+  if (!canManage(i)) return say(i, t("notAllowed", lang));
+  log.info(`[${i.serverId}] /quran ${action} by ${i.user?.id}`);
+  const station = stationFor(i.serverId);
 
-  log.info(`/quran ${sub} by ${i.user?.id}`);
-  switch (sub) {
-    case "start":
-      station.start();
-      return reply(t("started", lang));
+  switch (action) {
+    case "start": {
+      const chosen = i.option("channel") ? String(i.option("channel")) : null;
+      const channelId = chosen ?? station.state.channelId;
+      if (!channelId) return say(i, t("noVoiceChannel", lang));
+      const warning = chosen ? await voiceWarning(chosen) : null;
+      await station.start(channelId);
+      let text = t("started", lang, { channel: mention(channelId) });
+      if (warning === "stage") text += "\n⚠ Stage: the bot is heard only after a moderator makes it a speaker.";
+      if (warning === "maker") text += "\n⚠ This channel makes a new room for each member; pick a normal voice channel.";
+      return say(i, text);
+    }
     case "stop":
       await station.stop();
-      return reply(t("stoppedNow", lang));
+      return say(i, t("stoppedNow", lang));
     case "surah": {
-      const n = Number(i.option("number"));
-      if (!Number.isInteger(n) || n < 1 || n > 114) return reply(nowText(lang));
+      const n = surahOf(i);
+      if (!n) return say(i, nowText(station, lang));
       station.playSurah(n);
-      if (!station.state.enabled) station.start();
-      return reply(t("surahSet", lang, { surah: surahName(n, lang) }));
+      if (!station.state.enabled && station.state.channelId) await station.start();
+      return say(i, t("surahSet", lang, { surah: surahName(n, lang) }));
     }
     case "reciter": {
-      const id = String(i.option("who"));
-      if (id !== "rotate" && !RECITERS[id]) return reply(nowText(lang));
+      const id = String(i.option("who") ?? "");
+      if (!knownReciter(id)) return say(i, t("unknownReciter", lang));
       station.setReciter(id);
-      return reply(t("reciterSet", lang, { reciter: reciterName(id, lang) }));
+      return say(i, t("reciterSet", lang, { reciter: reciterName(id, lang) }));
+    }
+    case "radio": {
+      const id = String(i.option("station") ?? "");
+      if (!radio(id)) return say(i, t("unknownRadio", lang));
+      station.setRadio(id);
+      if (!station.state.enabled && station.state.channelId) await station.start();
+      return say(i, t("radioSet", lang, { radio: radioLabel(id, lang) }));
     }
     case "next":
-      station.next();
-      return reply(t("surahSet", lang, { surah: surahName(station.state.surah, lang) }));
+    case "previous":
+      if (action === "next") station.next();
+      else station.previous();
+      return say(i, t("surahSet", lang, { surah: surahName(station.state.surah, lang) }));
     case "volume": {
-      const v = Math.min(100, Math.max(0, Math.trunc(Number(i.option("percent")))));
+      const v = Math.min(100, Math.max(0, Math.trunc(Number(i.option("percent"))) || 0));
       station.setVolume(v);
-      return reply(t("volumeSet", lang, { value: v }));
+      return say(i, t("volumeSet", lang, { value: v }));
     }
     case "247": {
       const on = i.option("on") === true;
       station.setLoop(on);
-      return reply(t(on ? "loopOn" : "loopOff", lang));
+      return say(i, t(on ? "loopOn" : "loopOff", lang));
     }
     default:
-      return reply(nowText(lang));
+      return say(i, nowText(station, lang));
   }
-});
+}));
 
-// ---- start ------------------------------------------------------------------------------
+// ---- reading -------------------------------------------------------------------------------------
+client.command("ayah", needQuran(async (i) => {
+  const lang = langOf(i);
+  if (i.subcommand === "random") {
+    const at = quran.random();
+    return answer(i, ayahView(quran, at.surah, at.ayah, lang), isPrivate(i));
+  }
+  const s = surahOf(i);
+  const a = optionNumber(i, "ayah");
+  if (!s || !quran.valid(s, a)) {
+    return say(i, t("noAyah", lang, { surah: s ? surahName(s, lang) : "?", count: s ? quran.surah(s).ayahs : "?" }));
+  }
+  return answer(i, ayahView(quran, s, a, lang), isPrivate(i));
+}));
+
+client.command("tafsir", needQuran(async (i) => {
+  const lang = langOf(i);
+  const s = surahOf(i);
+  const a = optionNumber(i, "ayah");
+  if (!s || !quran.valid(s, a)) {
+    return say(i, t("noAyah", lang, { surah: s ? surahName(s, lang) : "?", count: s ? quran.surah(s).ayahs : "?" }));
+  }
+  return answer(i, tafsirView(quran, s, a, lang), isPrivate(i));
+}));
+
+client.command("search", needQuran(async (i) => {
+  const lang = langOf(i);
+  const q = String(i.option("query") ?? "").trim();
+  const found = quran.search(q, lang, 50);
+  if (!found.total) return say(i, t("searchNone", lang, { q }));
+  return answer(i, searchView(quran, remember(q, lang, found), 1, lang), isPrivate(i));
+}));
+
+client.command("mushaf", needQuran(async (i) => {
+  const s = surahOf(i);
+  const page = optionNumber(i, "page") ?? (s ? quran.pageOfSurah(s) : 1);
+  return answer(i, mushafView(quran, page, langOf(i)), isPrivate(i, true));
+}));
+
+client.command("duas", needQuran(async (i) => answer(i, duasView(quran, 0, langOf(i)), isPrivate(i))));
+
+client.command("azkar", guard(async (i) => {
+  const lang = langOf(i);
+  const id = optionNumber(i, "chapter") ?? MORNING_EVENING;
+  const chapter = azkar.chapter(id);
+  if (!chapter) return say(i, t(azkar.chapters.length ? "unknownChapter" : "notReady", lang));
+  await i.deferReply({ ephemeral: isPrivate(i) });
+  const items = await azkar.items(id);
+  if (!items.length) return i.editReply({ content: t("failed", lang) });
+  return i.editReply(azkarView(chapter, items, 0, lang));
+}));
+
+client.command("names", guard(async (i) => {
+  const lang = langOf(i);
+  if (!names.length) return say(i, t("notReady", lang));
+  return answer(i, namesView(names, 1, lang), isPrivate(i));
+}));
+
+client.command("tasbih", guard(async (i) => {
+  const dhikr = Math.min(TASBIH.length - 1, Math.max(0, optionNumber(i, "dhikr") ?? 0));
+  return answer(i, tasbihView(dhikr, 0, 33, langOf(i)), true);
+}));
+
+client.command("prayer", guard(async (i) => {
+  const lang = langOf(i);
+  const city = String(i.option("city") ?? "").trim();
+  const country = String(i.option("country") ?? "").trim();
+  const method = optionNumber(i, "method") ?? 4;
+  await i.deferReply({ ephemeral: isPrivate(i) });
+  try {
+    return await i.editReply(prayerView(await prayer.forCity({ city, country, method }), lang));
+  } catch (error) {
+    log.warn(`prayer ${city}: ${error.message}`);
+    return i.editReply({ content: t("cityNotFound", lang, { city }) });
+  }
+}));
+
+client.command("hijri", guard(async (i) => {
+  const lang = langOf(i);
+  const gregorian = new Intl.DateTimeFormat(lang === "ar" ? "ar-SY" : lang, { dateStyle: "full" }).format(new Date());
+  const embed = new EmbedBuilder()
+    .setTitle(t("hijriTitle", lang))
+    .setDescription(`**${hijri(new Date(), lang)}**\n${gregorian}`)
+    .setFooter({ text: t("hijriNote", lang) })
+    .setColor(COLOR);
+  return answer(i, { embeds: [embed] }, isPrivate(i));
+}));
+
+client.command("help", guard((i) => answer(i, helpView(langOf(i)), true)));
+
+// ---- quiz --------------------------------------------------------------------------------------------
+client.command("quiz", needQuran(async (i) => {
+  const lang = langOf(i);
+  if (!i.serverId) return say(i, t("needServer", lang));
+  switch (i.subcommand) {
+    case "start": {
+      if (quizzes.running(i.channelId)) return say(i, t("quizRunning", lang));
+      const rounds = Math.min(20, Math.max(1, optionNumber(i, "rounds") ?? 5));
+      const seconds = Math.min(60, Math.max(10, optionNumber(i, "seconds") ?? 20));
+      await i.reply({ content: t("quizStarted", lang) });
+      void quizzes
+        .start({ serverId: i.serverId, channelId: i.channelId, rounds, seconds, lang })
+        .catch((error) => log.error(`quiz: ${error?.stack ?? error}`));
+      return;
+    }
+    case "stop":
+      if (!quizzes.running(i.channelId)) return say(i, t("noQuiz", lang));
+      if (!canManage(i)) return say(i, t("notAllowed", lang));
+      quizzes.stop(i.channelId);
+      return say(i, t("quizStopped", lang));
+    case "points": {
+      const user = i.option("user") ? String(i.option("user")) : i.user.id;
+      const { points, rank } = store.points(i.serverId, user);
+      return say(i, points ? t("pointsLine", lang, { user: `<@${user}>`, points, rank }) : t("noPoints", lang, { user: `<@${user}>` }));
+    }
+    default: {
+      const top = store.top(i.serverId, 10);
+      if (!top.length) return say(i, t("noTop", lang));
+      const embed = new EmbedBuilder()
+        .setTitle(t("topTitle", lang))
+        .setDescription(top.map((r, k) => `**${k + 1}.** <@${r.user}> · ${r.points}`).join("\n"))
+        .setColor(COLOR);
+      return answer(i, { embeds: [embed] }, false);
+    }
+  }
+}));
+
+// ---- setup ----------------------------------------------------------------------------------------------
+client.command("setup", needQuran(async (i) => {
+  const lang = langOf(i);
+  if (!i.serverId) return say(i, t("needServer", lang));
+  if (!canManage(i)) return say(i, t("notAllowed", lang));
+  const server = i.serverId;
+  const postLang = scheduler.lang(server);
+  const action = i.subcommand;
+  log.info(`[${server}] /setup ${action} by ${i.user?.id}`);
+
+  if (FEATURES.includes(action)) {
+    const channel = String(i.option("channel"));
+    const every = optionNumber(i, "every");
+    const role = i.option("role") ? String(i.option("role")) : null;
+    await i.deferReply({ ephemeral: true });
+    // a first post now shows the setting works and that the bot may post there
+    const message = await scheduler.build(action, postLang);
+    try {
+      await client.send(channel, message);
+    } catch {
+      return i.editReply({ content: t("cantPost", lang, { channel: mention(channel) }) });
+    }
+    store.set(server, `auto:${action}`, { channel, every, role, last: Date.now() });
+    return i.editReply({
+      content: t("setupSaved", lang, { feature: t(`feat_${action}`, lang), channel: mention(channel), every: interval(every, lang) }),
+    });
+  }
+
+  switch (action) {
+    case "adhan": {
+      const cfg = {
+        channel: String(i.option("channel")),
+        city: String(i.option("city")).trim(),
+        country: String(i.option("country") ?? "").trim(),
+        method: optionNumber(i, "method") ?? 4,
+        role: i.option("role") ? String(i.option("role")) : null,
+        morningEvening: i.option("morning_evening") !== false,
+      };
+      await i.deferReply({ ephemeral: true });
+      let result;
+      try {
+        result = await prayer.forCity(cfg);
+      } catch {
+        return i.editReply({ content: t("cityNotFound", lang, { city: cfg.city }) });
+      }
+      // today's times in the channel: shows the city is right and that the bot may post there
+      try {
+        await client.send(cfg.channel, prayerView(result, postLang));
+      } catch {
+        return i.editReply({ content: t("cantPost", lang, { channel: mention(cfg.channel) }) });
+      }
+      store.set(server, "adhan", cfg);
+      return i.editReply({
+        content: t("adhanSaved", lang, { channel: mention(cfg.channel), city: cfg.city, me: t(cfg.morningEvening ? "on" : "off", lang) }),
+      });
+    }
+    case "off": {
+      const feature = String(i.option("feature"));
+      if (feature === "voice") await stationFor(server).stop();
+      else store.delete(server, feature === "adhan" ? "adhan" : `auto:${feature}`);
+      return say(i, t("setupOff", lang, { feature: t(`feat_${feature}`, lang) }));
+    }
+    case "language": {
+      const value = String(i.option("language"));
+      if (!LANGS.includes(value)) return say(i, t("failed", lang));
+      store.set(server, "lang", value);
+      return say(i, t("setupLang", lang, { lang: t("langName", value) }));
+    }
+    default: {
+      const line = (feature) => {
+        const v = store.get(server, `auto:${feature}`);
+        return v?.channel ? `${mention(v.channel)} · ${interval(v.every, lang)}${v.role ? ` · <@&${v.role}>` : ""}` : t("notSet", lang);
+      };
+      const adhan = store.get(server, "adhan");
+      const station = stationFor(server, false);
+      const embed = new EmbedBuilder()
+        .setTitle(t("setupTitle", lang))
+        .setColor(COLOR)
+        .addFields(
+          {
+            name: t("feat_voice", lang),
+            value: station?.state.channelId ? `${mention(station.state.channelId)} · ${nowText(station, lang)}` : t("notSet", lang),
+          },
+          ...FEATURES.map((f) => ({ name: t(`feat_${f}`, lang), value: line(f), inline: true })),
+          {
+            name: t("feat_adhan", lang),
+            value: adhan?.channel ? `${mention(adhan.channel)} · ${adhan.city}${adhan.country ? `, ${adhan.country}` : ""}` : t("notSet", lang),
+          },
+          { name: CMD.language[LANGS.indexOf(lang)], value: t("langName", postLang), inline: true },
+        );
+      return answer(i, { embeds: [embed] }, true);
+    }
+  }
+}));
+
+// ---- buttons -------------------------------------------------------------------------------------------------
+const parts = (i) => String(i.customId).split(":");
+
+client.component("ayah:", needQuran(async (i) => {
+  const [, kind, s, a, view, fresh] = parts(i);
+  if (kind !== "go") return i.deferUpdate();
+  const message = ayahView(quran, Number(s), Number(a), langOf(i), view === "f" ? "f" : "t");
+  return fresh ? i.reply({ ...message, ephemeral: true }) : i.update(message);
+}));
+
+client.component("mushaf:", needQuran(async (i) => {
+  const [, kind, page] = parts(i);
+  const lang = langOf(i);
+  if (kind === "open") return i.reply({ ...mushafView(quran, Number(page), lang), ephemeral: true });
+  if (kind === "goto") {
+    return i.showModal(
+      new ModalBuilder()
+        .setCustomId("mushaf-goto")
+        .setTitle(t("gotoTitle", lang))
+        .addLabelComponents(
+          new LabelBuilder().setLabel(t("gotoLabel", lang)).setTextInputComponent((input) =>
+            input.setCustomId("page").setStyle(TextInputStyle.Short).setMinLength(1).setMaxLength(7),
+          ),
+        ),
+    );
+  }
+  return i.update(mushafView(quran, Number(page), lang));
+}));
+
+/** "36", "٣٦" or "2:255" → a page of the mushaf */
+function pageFromInput(text) {
+  const value = String(text).trim().replace(/[٠-٩]/g, (c) => String("٠١٢٣٤٥٦٧٨٩".indexOf(c)));
+  const match = /^(\d{1,3})\s*[:：.]\s*(\d{1,3})$/.exec(value);
+  if (match && quran.valid(Number(match[1]), Number(match[2]))) return quran.info(Number(match[1]), Number(match[2])).page;
+  if (/^\d{1,3}$/.test(value)) return Math.min(604, Math.max(1, Number(value)));
+  return 1;
+}
+
+client.modal("mushaf-goto", needQuran(async (i) => {
+  const message = mushafView(quran, pageFromInput(i.fields.getTextInputValue("page")), langOf(i));
+  try {
+    await i.update(message);
+  } catch {
+    await i.reply({ ...message, ephemeral: true });
+  }
+}));
+
+client.component("search:", needQuran(async (i) => {
+  const [, key, page] = parts(i);
+  return i.update(searchView(quran, key, Number(page), langOf(i)));
+}));
+
+client.component("azkar:", guard(async (i) => {
+  const [, kind, id, k] = parts(i);
+  const lang = langOf(i);
+  const chapter = azkar.chapter(id);
+  if (!chapter) return say(i, t("unknownChapter", lang));
+  const message = azkarView(chapter, await azkar.items(id), Number(k), lang);
+  return kind === "open" ? i.reply({ ...message, ephemeral: true }) : i.update(message);
+}));
+
+client.component("duas:", needQuran(async (i) => i.update(duasView(quran, Number(parts(i)[2]), langOf(i)))));
+client.component("names:", guard(async (i) => i.update(namesView(names, Number(parts(i)[2]), langOf(i)))));
+client.component("tasbih:", guard(async (i) => {
+  const [, , dhikr, n, goal] = parts(i);
+  return i.update(tasbihView(Number(dhikr), Number(n), Number(goal), langOf(i)));
+}));
+
+client.component("quiz:", guard(async (i) => {
+  const text = quizzes.answer(i.customId, i.user.id, langOf(i));
+  return text ? say(i, text) : i.deferUpdate();
+}));
+
+// ---- start --------------------------------------------------------------------------------------------------
+/** The first version kept one station in a JSON file and QURAN_CHANNEL_ID; carry it over once */
+async function migrate() {
+  const channelId = env.QURAN_CHANNEL_ID;
+  if (!channelId) return;
+  let serverId;
+  try {
+    serverId = (await client.rest.get(`/channels/${channelId}`)).server;
+  } catch (error) {
+    log.warn(`QURAN_CHANNEL_ID: could not read channel ${channelId}: ${error.message}`);
+    return;
+  }
+  if (!serverId || store.get(serverId, "voice")) return;
+  let old = {};
+  try {
+    old = JSON.parse(await readFile(env.QURAN_STATE_FILE ?? join(DATA_DIR, "state.json"), "utf8"));
+  } catch {
+    /* none */
+  }
+  const state = { ...old, channelId, enabled: old.enabled ?? true };
+  if (!old.reciter && env.QURAN_RECITER) state.reciter = env.QURAN_RECITER;
+  if (old.volume === undefined && env.QURAN_VOLUME) state.volume = Number(env.QURAN_VOLUME);
+  store.set(serverId, "voice", state);
+  log.info(`[${serverId}] took over voice channel ${channelId} from QURAN_CHANNEL_ID`);
+}
+
 await client.login();
 log.info(`signed in as ${client.user?.username}`);
-
-try {
-  const channel = await client.rest.get(`/channels/${CHANNEL_ID}`);
-  serverId = channel.server ?? null;
-  if (!channel.voice) log.warn(`channel ${CHANNEL_ID} does not look like a voice channel`);
-  else if (channel.voice.stage)
-    log.warn(`channel ${CHANNEL_ID} is a stage: only speakers may talk there, so the bot is heard only after a moderator makes it a speaker. A normal voice channel is simpler.`);
-  else if (channel.voice.maker)
-    log.warn(`channel ${CHANNEL_ID} makes a new room for whoever joins it; pick a normal voice channel instead`);
-} catch (error) {
-  log.warn(`could not read channel ${CHANNEL_ID}: ${error.message}`);
-}
 
 if (env.QURAN_SYNC_COMMANDS !== "0") {
   try {
     await client.syncCommands(COMMANDS);
-    log.info("slash commands synced");
+    log.info(`${COMMANDS.length} slash commands synced`);
   } catch (error) {
     log.error(`could not sync commands: ${error.message}`);
   }
 }
 
+// The catalogue first, so saved reciters and radios are known before the stations start
+await loadCatalogue({ cacheDir: CACHE_DIR, log });
+await migrate();
+for (const { server, value } of store.all("voice")) {
+  if (value?.channelId && value.enabled) void stationFor(server).start();
+}
 void showStatus();
-const running = station.run();
+
+// The texts load in the background; commands that need them say so until then
+(async () => {
+  try {
+    await quran.load();
+  } catch (error) {
+    log.error(`Quran text: ${error.message}`);
+  }
+  try {
+    await azkar.load();
+  } catch (error) {
+    log.error(`azkar: ${error.message}`);
+  }
+  names = await loadNames({ cacheDir: CACHE_DIR, log });
+  scheduler.start();
+})();
 
 let stopping = false;
 async function shutdown(signal) {
   if (stopping) return;
   stopping = true;
   log.info(`${signal}: saving and leaving voice`);
-  await station.close();
-  await running.catch(() => {});
+  scheduler.stop();
+  await Promise.all([...stations.values()].map((s) => s.close()));
+  await Promise.all([...stations.values()].map((s) => s.running?.catch(() => {})));
+  store.close();
   try { await dispose(); } catch {}
   process.exit(0);
 }

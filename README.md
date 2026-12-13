@@ -1,97 +1,144 @@
 # Quran bot for Zrzur
 
-Recites the Holy Quran in one Zrzur voice channel, around the clock: surah after surah
-from Al-Fatihah to An-Nas, then the whole Quran again. It joins the channel by itself,
-needs no command to start, stays even when nobody is listening, and comes back by itself
-after a lost connection or a restart (from where it stopped, to the second).
+A Quran bot for Zrzur servers, in seven languages (English, Arabic, German, French, Spanish,
+Russian, Simplified Chinese). Every server sets it up for itself.
 
-Its status shows what plays, for example *القرآن الكريم: سورة البقرة، مشاري راشد العفاسي*.
+- **Recitation in voice, around the clock.** Surah after surah from Al-Fatihah to An-Nas,
+  then the whole Quran again. Five well-known reciters, the whole mp3quran.net catalogue
+  (about 300 recordings of 245 reciters, every riwaya), or one of 177 live Quran radios.
+  It reconnects by itself and, after a restart, carries on from the second where it stopped.
+- **The Quran text.** Any ayah in Uthmani script with a translation in the reader's language,
+  Tafsir al-Muyassar, the next and previous ayah, its recitation and its page.
+- **Search** in Arabic (diacritics and letter forms ignored) or in the translation.
+- **The Madinah mushaf**, all 604 pages, page by page or straight to a page or an ayah.
+- **Azkar** of Hisn al-Muslim, all 132 chapters, with how many times to say each and its
+  recording; **duas** from the Quran; the **99 names** of Allah; a **tasbih** counter.
+- **Prayer times** for any city, the next prayer, and the **Hijri date**.
+- **Automatic posts** (moderators): azkar, duas or an ayah with its image every 15 minutes to
+  24 hours, adhan notices for a city, and the morning and evening azkar after Fajr and Asr,
+  each in its channel, with an optional role to mention.
+- **A quiz** made from the Quran (which surah is this ayah from, complete the ayah, how many
+  ayahs, Makkah or Madinah, the order of a surah), with points and a leaderboard per server.
 
-## Reciters
-
-All with the full Quran (Hafs 'an 'Asim, murattal), streamed from mp3quran.net:
-
-| id | Reciter |
-|---|---|
-| `alafasy` (default) | مشاري راشد العفاسي, Mishary Rashid Alafasy |
-| `abdulbasit` | عبد الباسط عبد الصمد, Abdul Basit Abdul Samad |
-| `maher` | ماهر المعيقلي, Maher Al-Muaiqly |
-| `sudais` | عبد الرحمن السديس, Abdul Rahman Al-Sudais |
-| `yasser` | ياسر الدوسري, Yasser Al-Dosari |
-| `rotate` | each surah by the next reciter in this list |
+The bot answers each person in their language: Zrzur sends the language of their app with
+every command. Automatic posts use the server's language (`/setup language`, Arabic by default).
 
 ## Commands
 
-Everyone may use `/quran now`. Everything else needs the **Manage Channel** permission.
-Answers are only shown to the person who asked, in their language (seven languages).
+Everyone may read, search, use the azkar, the prayer times, the tasbih and play the quiz.
+Starting, stopping and changing the recitation, stopping a quiz and `/setup` need the
+**Manage Channel** permission. Most answers take `private:true` to show them only to you.
 
 | Command | Does |
 |---|---|
-| `/quran start` | join the voice channel and recite |
+| `/quran start channel:` | join the voice channel and recite (the channel is remembered) |
 | `/quran stop` | stop and leave (stays stopped after a restart) |
-| `/quran surah number:<1–114>` | play that surah |
-| `/quran reciter who:<reciter>` | change the reciter, from the current surah |
-| `/quran next` | next surah |
-| `/quran volume percent:<0–100>` | volume, heard at once |
-| `/quran now` | current surah, reciter and volume |
-| `/quran 247 on:<true/false>` | on: start again after An-Nas (default). Off: stop after An-Nas |
-
-What moderators choose is saved in `/data/state.json` and survives restarts.
+| `/quran surah surah:` | play a surah (type its name or number) |
+| `/quran reciter who:` | any reciter of the catalogue, or several in turn |
+| `/quran radio station:` | a live Quran radio instead of the surahs |
+| `/quran next`, `/quran previous` | next or previous surah |
+| `/quran volume percent:` | 0–100, heard at once |
+| `/quran now` | what plays now |
+| `/quran 247 on:` | start again after An-Nas (default) or stop there |
+| `/ayah show surah: ayah:`, `/ayah random` | an ayah with its translation; buttons for tafsir, next, previous, listen, page |
+| `/tafsir surah: ayah:` | the ayah with Tafsir al-Muyassar |
+| `/search query:` | ayahs that contain the words |
+| `/mushaf page:` or `surah:` | the Madinah mushaf at a page; buttons to turn pages or jump |
+| `/azkar chapter:` | a chapter of Hisn al-Muslim (morning and evening if left empty) |
+| `/duas` | duas from the Quran |
+| `/names` | the 99 names of Allah |
+| `/tasbih dhikr:` | a counter for a dhikr, goal 33 |
+| `/prayer city: country: method:` | today's prayer times and the next prayer |
+| `/hijri` | today's Hijri date (Umm al-Qura) |
+| `/quiz start rounds: seconds:`, `/quiz stop` | a quiz in this channel; the first right answer wins a point |
+| `/quiz points user:`, `/quiz top` | points and the leaderboard of this server |
+| `/setup azkar`, `/setup duas`, `/setup ayat` `channel: every: role:` | automatic posts (a first one is sent at once) |
+| `/setup adhan channel: city: country: method: role: morning_evening:` | adhan notices, and morning and evening azkar |
+| `/setup off feature:`, `/setup language`, `/setup show` | turn a post off, the posts' language, all settings |
+| `/help` | all commands |
 
 ## Set up
 
 1. In the Zrzur developer portal, create a bot and copy its token.
-2. Invite the bot to your server. It needs **View Channel**, **Connect** and **Speak** in
-   the voice channel.
-3. Copy the voice channel's ID. Use a normal voice channel: on a stage only speakers are
-   heard, and a "room maker" channel makes a new room for whoever joins.
-4. On a machine that is always on (a VPS):
+2. Invite the bot to your server. In the voice channel it needs **View Channel**, **Connect**
+   and **Speak**; in the channels it posts to, **View Channel** and **Send Messages**.
+   Use a normal voice channel: on a stage only speakers are heard, and a "room maker"
+   channel makes a new room for whoever joins.
+3. On a machine that is always on (a VPS):
 
    ```sh
-   cp .env.example .env        # fill in ZRZUR_BOT_TOKEN and QURAN_CHANNEL_ID
+   cp .env.example .env        # fill in ZRZUR_BOT_TOKEN
    docker compose up -d --build
    docker compose logs -f
    ```
 
-Docker restarts the bot if it crashes or the machine reboots (`restart: unless-stopped`).
-Measured locally: about 75 MB of memory and 10–15 % of one CPU core (MP3 decode and Opus encode); about 64 kbit/s out.
+4. In your server: `/quran start channel:<voice channel>`, then `/setup …` as you like.
 
-Without Docker: Node.js 22.3 or newer and FFmpeg on the `PATH`, then `npm ci && npm start`.
+Docker restarts the bot if it crashes or the machine reboots (`restart: unless-stopped`).
+Per playing server: about 10–15 % of one CPU core (MP3 decode, Opus encode) and 64 kbit/s out.
+
+Without Docker: Node.js 22.13 or newer and FFmpeg on the `PATH`, then `npm ci && npm start`.
 
 ### Settings (`.env`)
 
 | Name | |
 |---|---|
 | `ZRZUR_BOT_TOKEN` | required |
-| `QURAN_CHANNEL_ID` | required: the voice channel |
 | `ZRZUR_API_URL`, `ZRZUR_WS_URL` | only for a self-hosted or local Zrzur |
-| `QURAN_RECITER` | first start only: one of the ids above |
-| `QURAN_VOLUME` | first start only: 0–100, default 80 |
+| `QURAN_DATA_DIR` | settings, points and the text cache; `/data` in Docker |
 | `QURAN_STATUS_LANG` | language of the status text, default `ar` |
-| `QURAN_STATE_FILE` | default `/data/state.json` in Docker |
 | `QURAN_SYNC_COMMANDS` | `0` to not register the slash commands |
 | `FFMPEG_PATH` | if FFmpeg is not on the `PATH` |
+| `QURAN_MUSHAF_PAGES` | another copy of the mushaf pages: `{page}` or `{page3}` (e.g. `https://quran.ksu.edu.sa/png_big/{page}.png`) |
+| `QURAN_IMAGE_PROXY` | `none` to send page and ayah images without the white background of wsrv.nl |
+| `QURAN_CHANNEL_ID` | only for bots set up with version 0.1: its voice channel and `state.json` are taken over once |
+
+Everything else is chosen in the server with `/quran` and `/setup` and kept in
+`quran-bot.sqlite` in the data folder.
+
+## Sources
+
+Read from these services; nothing of them is shipped with the bot. Texts are downloaded once
+and kept in the data folder.
+
+| What | From |
+|---|---|
+| Quran text (Uthmani, simple), translations, Tafsir al-Muyassar | api.alquran.cloud |
+| Translations | Saheeh International (en), Bubenheim & Elyas (de), Hamidullah (fr), Cortés (es), Kuliev (ru), Ma Jian (zh) |
+| Recitations, reciters, radios | mp3quran.net |
+| Ayah recitation and ayah images | cdn.islamic.network |
+| Mushaf pages | files.quran.app (King Fahd Complex pages of Quran for Android), on a white background by wsrv.nl |
+| Azkar, their recordings | hisnmuslim.com (Arabic and English only: other languages see the English translation) |
+| Prayer times, the 99 names | api.aladhan.com |
+| Hijri date | the Umm al-Qura calendar built into Node.js |
 
 ## How it works
 
 ```
 mp3quran.net MP3 ──► FFmpeg (48 kHz mono PCM) ──► @livekit/rtc-node AudioSource ──► Zrzur voice (LiveKit)
                                                         ▲
-                         @zrzur/sdk: sign-in, /quran commands, status, voice ticket
+             @zrzur/sdk: sign-in, slash commands, buttons, forms, posts, status, voice ticket
 ```
 
-- `src/station.js`: the loop. Joins with a ticket from `client.voice.join()`, plays,
-  moves to the next surah, rejoins with a fresh ticket when the room drops it, and skips a
-  surah that fails five times so the station never stops.
-- `src/player.js`: FFmpeg with network reconnects; 10 ms frames; volume applied per frame.
-- `src/i18n.js`: every text in en, ar, de, fr, es, ru, zh-Hans.
+| File | |
+|---|---|
+| `src/index.js` | commands, buttons and start-up |
+| `src/station.js` | one voice station per server: joins, plays, moves on, rejoins, skips a surah that fails five times |
+| `src/player.js` | FFmpeg with network reconnects; 10 ms frames; volume per frame |
+| `src/quran.js` | text, translations, tafsir, search, pages |
+| `src/azkar.js`, `src/prayer.js`, `src/names.js`, `src/reciters.js` | the other sources |
+| `src/views.js` | embeds and buttons; button state lives in the button id, so buttons work after a restart |
+| `src/scheduler.js` | automatic posts and adhan notices |
+| `src/quiz.js` | questions, answers, points |
+| `src/db.js` | settings and points (node:sqlite) |
+| `src/i18n.js` | every text in the seven languages |
 
 ## Tests
 
 ```sh
-npm run check        # syntax and unit tests
+npm run check        # syntax and unit tests (offline)
 ```
 
 ## Licence
 
-AGPL-3.0, see `LICENSE`. Recitations are streamed from mp3quran.net, not shipped with the bot.
+AGPL-3.0, see `LICENSE`.

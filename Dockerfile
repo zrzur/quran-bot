@@ -9,7 +9,7 @@ RUN npm ci --omit=dev --no-fund --no-audit
 COPY src ./src
 RUN mkdir -p /data && chown node:node /data
 USER node
-ENV NODE_ENV=production QURAN_STATE_FILE=/data/state.json
+ENV NODE_ENV=production QURAN_DATA_DIR=/data NODE_OPTIONS=--disable-warning=ExperimentalWarning
 VOLUME ["/data"]
 ENTRYPOINT ["/usr/bin/tini", "--"]
 CMD ["node", "src/index.js"]

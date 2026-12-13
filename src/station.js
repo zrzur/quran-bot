@@ -1,51 +1,57 @@
-// The station: stays in one voice channel and plays surah after surah,
-// reconnecting by itself when the voice connection or the audio source drops.
-import { mkdir, readFile, writeFile, rename } from "node:fs/promises";
-import { dirname } from "node:path";
+// One station per server: stays in a voice channel and recites surah after surah (or plays a
+// live radio), reconnecting by itself when the voice connection or the audio drops.
 import {
   AudioSource, LocalAudioTrack, Room, RoomEvent, TrackPublishOptions, TrackSource,
 } from "@livekit/rtc-node";
 import { CHANNELS, SAMPLE_RATE, playUrl } from "./player.js";
-import { reciterFor, surahUrl, RECITERS } from "./reciters.js";
+import { hasSurah, knownReciter, radio, reciterFor, surahUrl } from "./reciters.js";
 
 const sleep = (ms, signal) => new Promise((resolve) => {
   const timer = setTimeout(resolve, ms);
   signal?.addEventListener("abort", () => { clearTimeout(timer); resolve(); }, { once: true });
 });
 
-export const DEFAULT_STATE = { enabled: true, surah: 1, position: 0, reciter: "alafasy", volume: 80, loop: true };
+export const DEFAULT_STATE = {
+  channelId: null, enabled: true, surah: 1, position: 0, reciter: "alafasy", volume: 80, loop: true, radio: null,
+};
+
+/** Clean a saved or given state */
+export function normalizeState(s) {
+  const out = { ...DEFAULT_STATE, ...s };
+  out.surah = Math.min(114, Math.max(1, Math.trunc(Number(out.surah)) || 1));
+  out.position = Math.max(0, Number(out.position) || 0);
+  out.volume = Math.min(100, Math.max(0, Math.trunc(Number(out.volume)) || 0));
+  if (!knownReciter(out.reciter)) out.reciter = DEFAULT_STATE.reciter;
+  out.enabled = !!out.enabled;
+  out.loop = out.loop !== false;
+  if (out.radio && !radio(out.radio)) out.radio = null;
+  return out;
+}
 
 export class Station {
-  constructor({ voice, channelId, stateFile, ffmpeg, log = console }) {
-    this.voice = voice; // the SDK's client.voice (gives LiveKit tickets)
-    this.channelId = channelId;
-    this.stateFile = stateFile;
+  /**
+   * @param voice   the SDK's client.voice (gives LiveKit tickets)
+   * @param save    (state) => void, called on every change
+   */
+  constructor({ serverId, state, voice, save, ffmpeg, log = console }) {
+    this.serverId = serverId;
+    this.voice = voice;
+    this.saveState = save;
     this.ffmpeg = ffmpeg;
-    this.log = log;
-    this.state = { ...DEFAULT_STATE };
+    this.log = {
+      info: (m) => log.info(`[${serverId}] ${m}`),
+      warn: (m) => log.warn(`[${serverId}] ${m}`),
+      error: (m) => log.error(`[${serverId}] ${m}`),
+    };
+    this.state = normalizeState(state);
     this.room = null;
     this.source = null;
-    this.playCtl = null; // aborts the current surah
+    this.playCtl = null; // aborts what plays now
     this.wake = null; // wakes the loop while it is stopped
     this.listeners = new Set();
     this.saveTimer = null;
     this.closing = false;
-  }
-
-  /** Read the saved state (where it stopped), keeping defaults for anything missing */
-  async load(defaults = {}) {
-    let saved = {};
-    try {
-      saved = JSON.parse(await readFile(this.stateFile, "utf8"));
-    } catch (error) {
-      if (error.code !== "ENOENT") this.log.warn(`state file unreadable, starting fresh: ${error.message}`);
-    }
-    const s = { ...DEFAULT_STATE, ...defaults, ...saved };
-    s.surah = Math.min(114, Math.max(1, Math.trunc(Number(s.surah)) || 1));
-    s.position = Math.max(0, Number(s.position) || 0);
-    s.volume = Math.min(100, Math.max(0, Math.trunc(Number(s.volume)) || 0));
-    if (s.reciter !== "rotate" && !RECITERS[s.reciter]) s.reciter = DEFAULT_STATE.reciter;
-    this.state = s;
+    this.running = null;
   }
 
   onChange(fn) {
@@ -59,22 +65,15 @@ export class Station {
 
   #changed(save = true) {
     for (const fn of this.listeners) {
-      try { fn(this.state); } catch (error) { this.log.error(error); }
+      try { fn(this); } catch (error) { this.log.error(error?.stack ?? error); }
     }
     if (save) this.#save();
   }
 
   #save(now = false) {
     clearTimeout(this.saveTimer);
-    const write = async () => {
-      const tmp = `${this.stateFile}.tmp`;
-      try {
-        await mkdir(dirname(this.stateFile), { recursive: true });
-        await writeFile(tmp, JSON.stringify(this.state, null, 2));
-        await rename(tmp, this.stateFile);
-      } catch (error) {
-        this.log.warn(`could not save state: ${error.message}`);
-      }
+    const write = () => {
+      try { this.saveState({ ...this.state }); } catch (error) { this.log.warn(`could not save: ${error.message}`); }
     };
     if (now) return write();
     this.saveTimer = setTimeout(write, 2000);
@@ -82,10 +81,17 @@ export class Station {
 
   // ---- controls ---------------------------------------------------------------
 
-  start() {
+  /** Start (and if `channelId` is given, move to that channel) */
+  async start(channelId) {
+    if (channelId && channelId !== this.state.channelId) {
+      this.state.channelId = channelId;
+      this.playCtl?.abort();
+      await this.#disconnect();
+    }
     this.state.enabled = true;
     this.#changed();
     this.wake?.();
+    if (!this.running) this.running = this.run();
   }
 
   async stop() {
@@ -96,6 +102,7 @@ export class Station {
   }
 
   playSurah(n) {
+    this.state.radio = null;
     this.state.surah = n;
     this.state.position = 0;
     this.#changed();
@@ -106,9 +113,20 @@ export class Station {
     this.playSurah(this.state.surah >= 114 ? 1 : this.state.surah + 1);
   }
 
+  previous() {
+    this.playSurah(this.state.surah <= 1 ? 114 : this.state.surah - 1);
+  }
+
   setReciter(id) {
+    this.state.radio = null;
     this.state.reciter = id;
     this.state.position = 0;
+    this.#changed();
+    this.playCtl?.abort();
+  }
+
+  setRadio(id) {
+    this.state.radio = id;
     this.#changed();
     this.playCtl?.abort();
   }
@@ -126,7 +144,7 @@ export class Station {
   // ---- voice connection ---------------------------------------------------------
 
   async #connect() {
-    const ticket = await this.voice.join(this.channelId);
+    const ticket = await this.voice.join(this.state.channelId);
     const room = new Room();
     room.on(RoomEvent.Disconnected, (reason) => {
       if (this.room !== room) return;
@@ -147,7 +165,7 @@ export class Station {
 
     this.room = room;
     this.source = source;
-    this.log.info(`joined voice channel ${this.channelId} on node ${ticket.node}`);
+    this.log.info(`joined voice channel ${this.state.channelId} on node ${ticket.node}`);
   }
 
   async #disconnect() {
@@ -159,6 +177,12 @@ export class Station {
     }
   }
 
+  #advance() {
+    this.state.surah = this.state.surah >= 114 ? 1 : this.state.surah + 1;
+    this.state.position = 0;
+    this.#save();
+  }
+
   // ---- the loop -------------------------------------------------------------------
 
   /** Runs until close(): connects, plays, advances, retries */
@@ -166,7 +190,7 @@ export class Station {
     let connectDelay = 2000;
     let failures = 0;
     while (!this.closing) {
-      if (!this.state.enabled) {
+      if (!this.state.enabled || !this.state.channelId) {
         await new Promise((resolve) => { this.wake = resolve; });
         this.wake = null;
         continue;
@@ -189,15 +213,40 @@ export class Station {
         }
       }
 
-      const { surah, position } = this.state;
+      // Live radio: play the stream; when it ends, start it again
+      if (this.state.radio) {
+        const station = radio(this.state.radio);
+        if (!station) {
+          this.state.radio = null;
+          continue;
+        }
+        this.#changed(false);
+        this.log.info(`playing radio ${station.latin}`);
+        this.playCtl = new AbortController();
+        const result = await playUrl({
+          url: station.url, source: this.source, ffmpeg: this.ffmpeg, signal: this.playCtl.signal,
+          getVolume: () => this.state.volume,
+        });
+        this.playCtl = null;
+        if (result.aborted) continue;
+        if (!result.ok) this.log.error(`radio: ${result.error}`);
+        await sleep(3000);
+        continue;
+      }
+
       const reciter = this.currentReciter;
-      const url = surahUrl(reciter, surah);
+      if (!hasSurah(reciter, this.state.surah)) {
+        // this recording lacks the surah: go on with the next one
+        this.#advance();
+        continue;
+      }
+      const { surah, position } = this.state;
       this.#changed(false); // shows the surah now playing
       this.log.info(`playing surah ${surah} (${reciter})${position ? ` from ${Math.floor(position)}s` : ""}`);
 
       this.playCtl = new AbortController();
       const result = await playUrl({
-        url,
+        url: surahUrl(reciter, surah),
         source: this.source,
         offsetSec: position,
         ffmpeg: this.ffmpeg,
@@ -220,9 +269,7 @@ export class Station {
           await this.stop();
           continue;
         }
-        this.state.surah = this.state.surah >= 114 ? 1 : this.state.surah + 1;
-        this.state.position = 0;
-        this.#save();
+        this.#advance();
         continue;
       }
 
@@ -232,9 +279,7 @@ export class Station {
         // A missing or broken file must not stop the station: go on with the next surah.
         this.log.error(`skipping surah ${this.state.surah} after ${failures} failures`);
         failures = 0;
-        this.state.surah = this.state.surah >= 114 ? 1 : this.state.surah + 1;
-        this.state.position = 0;
-        this.#save();
+        this.#advance();
       }
       await sleep(Math.min(2000 * 2 ** failures, 60000));
     }
@@ -244,7 +289,7 @@ export class Station {
     this.closing = true;
     this.playCtl?.abort();
     this.wake?.();
-    await this.#save(true);
+    this.#save(true);
     await this.#disconnect();
   }
 }
