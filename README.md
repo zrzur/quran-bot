@@ -33,20 +33,19 @@ Hisn al-Muslim chapter titles, the meanings of the 99 names and the calculation 
 translated for this bot; the English meaning of a dhikr shows only in English (the source has
 no other). In direct messages the bot follows the person's app language.
 
-**Image cards.** Azkar, Quranic duas, ayahs of the hour, prayer times, adhan notices, the morning
-and evening azkar and the Friday posts are drawn on one card style: deep green, a gold frame,
-an eight-pointed star pattern in the margin, ivory text. Arabic is set in Amiri (Amiri Quran for
-the Uthmani text), the other languages in Noto Sans (Noto Sans CJK for Chinese, installed in the
-Docker image). Private answers cannot carry uploaded images, so they show the text instead.
+**Image posts.** The automatic posts (ayahs of the hour, azkar, duas, the morning and evening
+azkar, adhan notices and the Friday posts) come as a picture: the text in the calm sky of a nature
+photo, the meaning in the server's language under the ayah, the reference in brackets and the
+surah or the post's name at the foot. The adhan's photo follows the hour. Commands and the panel
+answer in text. Arabic is set in Amiri (Amiri Quran for the Uthmani text), the other languages in
+Noto Sans (Noto Sans CJK for Chinese, installed in the Docker image). Photos: `assets/photos`
+(Unsplash licence, listed in its README).
 
 **Friday.** `/jumuah setup` posts in a channel, at the city's times: Surat Al-Kahf half an hour
 after sunrise, the sunnahs of Friday an hour before the Friday prayer, and the hour of answered
 prayer an hour before Maghrib. With `khutbah:true` the voice room plays Saudi Quran Radio live
 from a little before Makkah's Dhuhr until the prayer is over (the Friday khutbah and prayer of
 Masjid al-Haram), then goes on with the recitation where it stopped.
-
-**Panel.** The live panel carries a "now reciting" card (the surah's name large, the reciter, how far
-the khatma has come), drawn again only when what plays changes.
 
 **Status.** The bot's status line shows the surah and reciter playing, the live Friday prayer,
 or how many voice rooms it recites in. Zrzur shows bots a status text, not an activity.
@@ -158,7 +157,7 @@ mp3quran.net MP3 ──► FFmpeg (48 kHz mono PCM) ──► @livekit/rtc-node 
 | File | |
 |---|---|
 | `src/index.js` | commands, buttons and start-up |
-| `src/cards.js` | image cards (@napi-rs/canvas; Amiri and Noto Sans in `assets/fonts`, SIL OFL) |
+| `src/cards.js` | image posts (@napi-rs/canvas; Amiri and Noto Sans in `assets/fonts`, SIL OFL; photos in `assets/photos`) |
 | `src/azkar-titles.js`, `src/names-meanings.js` | chapter titles and name meanings in six languages |
 | `src/panel.js` | the live panel: its view, posting, pinning and updating |
 | `src/station.js` | one voice station per server: joins, plays, moves on, rejoins, skips a surah that fails five times |

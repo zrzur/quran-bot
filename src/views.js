@@ -133,13 +133,19 @@ export function mushafView(quran, page, lang) {
 
 // ---- azkar -----------------------------------------------------------------------------------
 
-/** One dhikr of a chapter with paging */
-/** What an image card of a dhikr shows: Arabic only (see cards.js) */
-const dhikrCard = (chapter, z, lang) => ({
-  text: z.ar,
-  title: lang === "ar" ? chapter.ar : null,
+/**
+ * What an image post of a dhikr shows: the Arabic, its meaning in English (the only translation
+ * hisnmuslim.com has), how often it is said, and the chapter at the foot
+ */
+const dhikrCard = (chapter, z, lang, foot = azkarTitle(chapter, lang)) => ({
+  lang,
+  main: z.ar,
+  sub: lang === "en" ? z.en ?? null : null,
   badge: z.repeat > 1 ? `×${z.repeat}` : null,
+  foot,
 });
+
+/** One dhikr of a chapter with paging */
 
 /** With `card`, the Arabic text goes on an image (the caller uploads view.card) */
 export function azkarView(chapter, items, k, lang, card = false) {
@@ -165,7 +171,8 @@ export function azkarView(chapter, items, k, lang, card = false) {
 /** A single dhikr or dua for an automatic post */
 export function dhikrPost(chapter, z, lang, kind = "dhikrTitle", card = false) {
   const lines = card ? [] : [z.ar];
-  if (lang === "en" && z.en) lines.push(...(lines.length ? [""] : []), z.en);
+  // on an image post the meaning is in the picture
+  if (lang === "en" && z.en && !card) lines.push(...(lines.length ? [""] : []), z.en);
   const embed = new EmbedBuilder()
     .setAuthor({ name: clip(azkarTitle(chapter, lang), 250) })
     .setTitle(t(kind, lang));
@@ -192,7 +199,7 @@ export function morningEveningPost(chapter, items, lang, evening, card = false) 
     return {
       embeds: [embed.setDescription(t("morningEveningMore", lang, { n: items.length }))],
       components: [readAll],
-      card: { text: z.ar, title: lang === "ar" ? t(title, "ar") : null, badge: z.repeat > 1 ? `×${z.repeat}` : null },
+      card: dhikrCard(chapter, z, lang, t(title, lang)),
     };
   }
   let text = "";
@@ -231,14 +238,7 @@ export function duasView(quran, k, lang, card = false) {
         link(quran.ayahAudio(surah, ayah), t("listenBtn", lang)),
       ),
     ],
-    card: card
-      ? {
-          text: quran.text(surah, ayah),
-          title: lang === "ar" ? t("duasTitle", lang) : null,
-          note: lang === "ar" ? `${surahName(surah, "ar")} · ${ayah.toLocaleString("ar-EG")}` : null,
-          quran: true,
-        }
-      : null,
+    card: card ? { ...ayahCard(quran, surah, ayah, lang), foot: t("duasTitle", lang) } : null,
   };
 }
 
@@ -247,8 +247,8 @@ export function ayahPost(quran, s, a, lang, card = false, title = "ayahOfTime") 
   // the meaning in the server's language; Arabic servers read the ayah itself
   const tr = lang === "ar" ? null : quran.translation(lang, s, a);
   const embed = new EmbedBuilder().setTitle(t(title, lang));
-  const text = card ? tr?.text : `**${quran.text(s, a)}**${tr ? `\n\n${tr.text}` : ""}`;
-  if (text) embed.setDescription(clip(text, 4000));
+  // on an image post the ayah and its meaning are in the picture
+  if (!card) embed.setDescription(clip(`**${quran.text(s, a)}**${tr ? `\n\n${tr.text}` : ""}`, 4000));
   if (!card) embed.setImage(quran.ayahImage(s, a));
   embed.setColor(COLOR).setFooter({ text: ref(s, a, lang) });
   return {
@@ -266,12 +266,18 @@ export function ayahPost(quran, s, a, lang, card = false, title = "ayahOfTime") 
 /** Arabic-Indic digits, as the mushaf writes ayah numbers */
 export const arabicDigits = (n) => String(n).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[d]);
 
-/** An ayah on a card: the Uthmani text and its number; the surah's name as heading in Arabic */
+/**
+ * An ayah on an image: the Uthmani text with its number, the meaning in the server's language,
+ * the reference, and the surah at the foot
+ */
 export function ayahCard(quran, s, a, lang) {
   return {
-    text: `${quran.text(s, a)} ﴿${arabicDigits(a)}﴾`,
-    title: lang === "ar" ? `سورة ${surahName(s, "ar")}` : null,
+    lang,
+    main: `${quran.text(s, a)} ﴿${arabicDigits(a)}﴾`,
     quran: true,
+    sub: lang === "ar" ? null : quran.translation(lang, s, a)?.text ?? null,
+    ref: lang === "ar" ? `${surahName(s, "ar")} ${arabicDigits(a)}` : ref(s, a, lang),
+    foot: lang === "ar" ? `سورة ${surahName(s, "ar")}` : surahName(s, lang),
   };
 }
 
@@ -315,7 +321,7 @@ export function adhanPost(prayer, city, lang, roleId, time = null, card = false)
   return {
     content: roleId ? `<@&${roleId}>` : undefined,
     embeds: [embed],
-    card: card ? { kind: "adhan", lang, kicker: t("adhanKicker", lang), prayer: t(prayer, lang), time: time ?? "", place: city } : null,
+    card: card ? { kind: "adhan", lang, kicker: t("adhanKicker", lang), prayer: t(prayer, lang), prayerKey: prayer, time: time ?? "", place: city } : null,
   };
 }
 
@@ -352,7 +358,7 @@ export function jumuahView(quran, kind, lang, ctx = {}, card = false) {
     return {
       embeds: [embed],
       components: [],
-      card: card ? { text: HOUR_HADITH, title: lang === "ar" ? t("hourTitle", "ar") : null, note: lang === "ar" ? "رواه مسلم" : null } : null,
+      card: card ? { lang, main: HOUR_HADITH, sub: lang === "ar" ? null : t("hourText", lang), ref: "رواه مسلم", foot: t("hourTitle", lang) } : null,
     };
   }
   embed.setTitle(t("jumuahTitle", lang));

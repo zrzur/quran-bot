@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { applyVolume } from "../src/player.js";
@@ -13,7 +13,7 @@ import { PrayerTimes, localParts, minutes } from "../src/prayer.js";
 import { normalizeState } from "../src/station.js";
 import { makeQuestion } from "../src/quiz.js";
 import { panelView, findSurah } from "../src/panel.js";
-import { balance, renderCard, render, uiFont, wrap } from "../src/cards.js";
+import { HEIGHT, PHOTOS, WIDTH, balance, photoFor, render, uiFont, wrap } from "../src/cards.js";
 import { createCanvas } from "@napi-rs/canvas";
 import { isFriday, KHUTBAH_RADIO } from "../src/scheduler.js";
 import { azkarTitle, AZKAR_TITLES } from "../src/azkar-titles.js";
@@ -231,34 +231,37 @@ test("one language at a time: azkar, names, methods", () => {
   assert.equal(nameMeaning(1, "ar"), null);
   // with a card the Arabic moves to the image and the embed keeps the rest
   const withCard = azkarView(chapter, items, 0, "ar", true);
-  assert.ok(withCard.card.text && withCard.card.title === "أذكار النوم");
+  assert.ok(withCard.card.main && withCard.card.foot === "أذكار النوم");
   assert.ok(!JSON.stringify(withCard.embeds).includes(items[0].ar));
-  assert.equal(azkarView(chapter, items, 0, "de", true).card.title, null);
+  assert.equal(azkarView(chapter, items, 0, "de", true).card.foot, azkarTitle(chapter, "de"));
 });
 
-test("image cards draw Arabic text", () => {
-  const png = renderCard({ text: "سُبْحَانَ اللَّهِ وَبِحَمْدِهِ ((قول)) ثلاث مرات", title: "أذكار", badge: "×100" });
-  assert.equal(png.subarray(1, 4).toString(), "PNG");
-  assert.ok(png.length > 10000);
-  const long = renderCard({ text: "ذِكْرٌ ".repeat(600), quran: false });
-  assert.equal(long.subarray(1, 4).toString(), "PNG");
+const isJpeg = (b) => b[0] === 0xff && b[1] === 0xd8;
+
+test("photo posts: text, adhan and Friday in every language", async () => {
+  const { loadImage } = await import("@napi-rs/canvas");
+  const dhikr = render({ lang: "ar", main: "سُبْحَانَ اللَّهِ وَبِحَمْدِهِ ((قول))", badge: "×100", foot: "أذكار" });
+  assert.ok(isJpeg(dhikr) && dhikr.length > 50000);
+  const img = await loadImage(dhikr);
+  assert.deepEqual([img.width, img.height], [WIDTH, HEIGHT]);
+  // a very long text gets smaller, never fails
+  assert.ok(isJpeg(render({ lang: "ar", main: "ذِكْرٌ ".repeat(600) })));
+  for (const lang of LANGS) {
+    assert.ok(isJpeg(render({ lang, main: "أَلَا بِذِكۡرِ ٱللَّهِ ﴿٢٨﴾", quran: true, sub: t("hourText", lang), ref: "Ar-Ra'd 13:28", foot: "Ar-Ra'd" })), lang);
+    assert.ok(isJpeg(render({ kind: "adhan", lang, kicker: t("adhanKicker", lang), prayer: t("Asr", lang), prayerKey: "Asr", time: "14:38", place: "Damascus" })), lang);
+    const items = ["jumuah1", "jumuah2", "jumuah3", "jumuah4", "jumuah5"].map((k) => t(k, lang));
+    assert.ok(isJpeg(render({ kind: "list", lang, title: t("jumuahTitle", lang), subtitle: t("jumuahSub", lang), items, closing: t("jumuahClosing", lang) })), lang);
+  }
+  // the adhan follows the hour; other posts go round every photo
+  assert.equal(photoFor({ prayerKey: "Isha" }), "stars");
+  assert.ok(new Set(["a", "b", "c", "d", "e", "f", "g", "h", "i", "j"].map((main) => photoFor({ main }))).size > 3);
+  assert.ok(PHOTOS.every((name) => existsSync(join(import.meta.dirname, "..", "assets", "photos", `${name}.jpg`))));
+  assert.match(uiFont("ar", 30), /Amiri/);
+  assert.match(uiFont("zh-Hans", 30), /CJK/);
   // a Quran pause mark stays with the word before it
   const g = { measureText: (s) => ({ width: s.length * 10 }) };
   const lines = wrap(g, "رَبَّنَا لَا تُزِغْ قُلُوبَنَا ۚ وَهَبْ لَنَا", 130);
-  assert.ok(lines.every((line) => !/^[\u06D6-\u06ED]/.test(line)), JSON.stringify(lines));
-});
-
-test("green cards: prayer, adhan and Friday in every language", () => {
-  const isPng = (b) => b.subarray(1, 4).toString() === "PNG";
-  for (const lang of LANGS) {
-    const rows = ["Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha"].map((p, k) => ({ label: t(p, lang), time: `0${k + 4}:30`, next: k === 3 }));
-    assert.ok(isPng(render({ kind: "prayer", lang, title: "Damascus", subtitle: "x", rows, nextLine: t("nextPrayerSoon", lang, { prayer: t("Asr", lang), m: 5 }) })));
-    assert.ok(isPng(render({ kind: "adhan", lang, kicker: t("adhanKicker", lang), prayer: t("Asr", lang), time: "14:38", place: "Damascus" })));
-    const items = ["jumuah1", "jumuah2", "jumuah3", "jumuah4", "jumuah5"].map((k) => t(k, lang));
-    assert.ok(isPng(render({ kind: "list", lang, title: t("jumuahTitle", lang), subtitle: t("jumuahSub", lang), items, closing: t("jumuahClosing", lang) })));
-  }
-  assert.match(uiFont("ar", 30), /Amiri/);
-  assert.match(uiFont("zh-Hans", 30), /CJK/);
+  assert.ok(lines.every((line) => !/^[ۖ-ۭ]/.test(line)), JSON.stringify(lines));
 });
 
 test("Friday: the day in a time zone, the views in one language", async () => {
@@ -271,13 +274,14 @@ test("Friday: the day in a time zone, the views in one language", async () => {
   const quran = new Quran({ dataDir: join(tmpdir(), "qb-friday"), log: { info() {}, warn() {}, error() {} } });
   quran.info = () => ({ page: 293 });
   quran.text = () => "رَبَّنَآ ءَاتِنَا مِن لَّدُنكَ رَحۡمَةٗ";
+  quran.translation = (lang) => ({ text: `meaning in ${lang}` });
   for (const lang of LANGS) {
     const sunan = jumuahView(quran, "sunan", lang, { kahfAudio: "https://example.org/018.mp3", time: "12:01", city: "Damascus" }, true);
     assert.equal(sunan.card.kind, "list");
     assert.equal(sunan.card.lang, lang);
     const kahf = jumuahView(quran, "kahf", lang, {}, true);
     assert.equal(kahf.card.quran, true);
-    assert.equal(!!kahf.card.title, lang === "ar", "Arabic heading on Arabic servers only");
+    assert.equal(!!kahf.card.sub, lang !== "ar", "the meaning under the ayah, except in Arabic");
     const hour = jumuahView(quran, "hour", lang, {}, false);
     assert.ok(hour.embeds[0].toJSON().description.includes(t("hourText", lang)));
   }
@@ -302,7 +306,7 @@ test("commands stay under the 8000-character limit", () => {
   assert.ok(size(jumuah) < 8000, `jumuah: ${size(jumuah)}`);
 });
 
-test("cards: even lines and the panel's now-reciting card", () => {
+test("cards: even lines; the panel is text only", () => {
   const g = createCanvas(100, 100).getContext("2d");
   g.font = '40px "Amiri"';
   const text = "لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ";
@@ -313,11 +317,7 @@ test("cards: even lines and the panel's now-reciting card", () => {
   const station = { state: { enabled: true, channelId: "V", surah: 18, reciter: "alafasy", volume: 80 }, currentReciter: "alafasy", live: null };
   for (const lang of LANGS) {
     const view = panelView({ station, quran: null, lang, everyone: false });
-    assert.equal(view.card.kind, "now");
-    assert.equal(view.card.lang, lang);
-    assert.equal(view.card.name.startsWith("سورة"), lang === "ar");
-    assert.ok(render(view.card).subarray(1, 4).toString() === "PNG");
+    assert.equal(view.card, undefined);
+    assert.ok(view.embeds[0].toJSON().fields.length >= 3, lang);
   }
-  const stopped = panelView({ station: { state: { enabled: false } }, quran: null, lang: "ar" });
-  assert.equal(stopped.card, null);
 });

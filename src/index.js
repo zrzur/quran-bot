@@ -85,7 +85,6 @@ const panels = new Panels({
   client, store, quran, log, appUrl: APP_URL,
   stationFor: (serverId, create) => stationFor(serverId, create),
   langOf: (serverId) => scheduler.lang(serverId),
-  upload: (png) => client.rest.uploadFile("attachments", png, "now.png", "image/png"),
 });
 
 // ---- stations: one per server --------------------------------------------------------------
@@ -263,13 +262,14 @@ const COMMANDS = [
 // ---- image cards ---------------------------------------------------------------------------------
 /**
  * Draw a view's card, upload it and show it in the embed. `build(withCard)` makes the view.
+ * Only automatic posts (and their first post at /setup) carry an image; commands answer in text.
  * Private answers cannot carry uploaded images: those, and any failure, get the text view.
  */
 async function withCard(build, privately = false) {
   if (!privately) {
     try {
       const view = build(true);
-      const id = await client.rest.uploadFile("attachments", renderAnyCard(view.card), "card.png", "image/png");
+      const id = await client.rest.uploadFile("attachments", renderAnyCard(view.card), "post.jpg", "image/jpeg");
       view.embeds[0].media(id);
       delete view.card;
       return view;
@@ -278,6 +278,12 @@ async function withCard(build, privately = false) {
     }
   }
   const view = build(false);
+  delete view.card;
+  return view;
+}
+
+/** A view as text, without its card */
+function textOnly(view) {
   delete view.card;
   return view;
 }
@@ -490,7 +496,7 @@ client.command("duas", needQuran(async (i) => {
   const lang = langOf(i);
   const privately = isPrivate(i);
   await i.deferReply({ ephemeral: privately });
-  return i.editReply(await withCard((card) => duasView(quran, 0, lang, card), privately));
+  return i.editReply(textOnly(duasView(quran, 0, lang)));
 }));
 
 client.command("azkar", guard(async (i) => {
@@ -501,7 +507,7 @@ client.command("azkar", guard(async (i) => {
   await i.deferReply({ ephemeral: isPrivate(i) });
   const items = await azkar.items(id);
   if (!items.length) return i.editReply({ content: t("failed", lang) });
-  return i.editReply(await withCard((card) => azkarView(chapter, items, 0, lang, card), isPrivate(i)));
+  return i.editReply(textOnly(azkarView(chapter, items, 0, lang)));
 }));
 
 client.command("names", guard(async (i) => {
@@ -523,7 +529,7 @@ client.command("prayer", guard(async (i) => {
   await i.deferReply({ ephemeral: isPrivate(i) });
   try {
     const result = await prayer.forCity({ city, country, method });
-    return await i.editReply(await withCard((card) => prayerView(result, lang, card), isPrivate(i)));
+    return await i.editReply(textOnly(prayerView(result, lang)));
   } catch (error) {
     log.warn(`prayer ${city}: ${error.message}`);
     return i.editReply({ content: t("cityNotFound", lang, { city }) });
@@ -662,7 +668,7 @@ client.command("setup", needQuran(async (i) => {
       }
       // today's times in the channel: shows the city is right and that the bot may post there
       try {
-        await client.send(cfg.channel, await withCard((card) => prayerView(result, postLang, card)));
+        await client.send(cfg.channel, textOnly(prayerView(result, postLang)));
       } catch {
         return i.editReply({ content: t("cantPost", lang, { channel: mention(cfg.channel) }) });
       }
@@ -726,7 +732,7 @@ client.command("jumuah", needQuran(async (i) => {
   if (action === "show") {
     const privately = isPrivate(i);
     await i.deferReply({ ephemeral: privately });
-    return i.editReply(await withCard((card) => jumuahView(quran, "sunan", lang, { kahfAudio: kahfAudio(i.serverId) }, card), privately));
+    return i.editReply(textOnly(jumuahView(quran, "sunan", lang, { kahfAudio: kahfAudio(i.serverId) })));
   }
   if (!i.serverId) return say(i, t("needServer", lang));
   if (!canManage(i)) return say(i, t("notAllowed", lang));
@@ -826,19 +832,12 @@ client.component("azkar:", guard(async (i) => {
   if (!chapter) return say(i, t("unknownChapter", lang));
   const items = await azkar.items(id);
   if (kind === "open") return i.reply({ ...azkarView(chapter, items, Number(k), lang), ephemeral: true });
-  const privately = !!i.message?.ephemeral;
-  if (!privately) await i.deferUpdate(); // drawing and uploading take a moment
-  const message = await withCard((card) => azkarView(chapter, items, Number(k), lang, card), privately);
-  return privately ? i.update(message) : i.editReply(message);
+  return i.update(textOnly(azkarView(chapter, items, Number(k), lang)));
 }));
 
 client.component("duas:", needQuran(async (i) => {
   const lang = langOf(i);
-  const k = Number(parts(i)[2]);
-  const privately = !!i.message?.ephemeral;
-  if (privately) return i.update(duasView(quran, k, lang));
-  await i.deferUpdate();
-  return i.editReply(await withCard((card) => duasView(quran, k, lang, card)));
+  return i.update(textOnly(duasView(quran, Number(parts(i)[2]), lang)));
 }));
 client.component("names:", guard(async (i) => i.update(namesView(names, Number(parts(i)[2]), langOf(i)))));
 client.component("tasbih:", guard(async (i) => {
