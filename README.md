@@ -132,6 +132,12 @@ Everything else is chosen in the server with `/quran` and `/setup` and kept in
 
 ## Quran videos for social media
 
+**Every day, by itself** (`src/daily.js`): at `VIDEO_TIMES` the bot makes a video from a short,
+whole passage (`src/passages.js`), the next reciter in turn and nature footage, posts it in a
+Zrzur review channel with Publish / Make another / Skip, and publishes it on Instagram, TikTok
+(and YouTube) when a reviewer presses Publish. Setting up the accounts and the keys, step by
+step: [docs/SOCIAL-SETUP.md](docs/SOCIAL-SETUP.md).
+
 The bot can make short Quran videos for TikTok, Instagram Reels and YouTube Shorts: nature footage
 (or one of its photos), the camera pushing in slowly, the footage's own sound dropped and a
 recitation in its place, each ayah written on the video while it is recited (the Uthmani text,
@@ -189,6 +195,8 @@ mp3quran.net MP3 ──► FFmpeg (48 kHz mono PCM) ──► @livekit/rtc-node 
 | `src/video.js`, `src/video-cli.js` | Quran videos (FFmpeg) |
 | `src/footage.js` | nature footage from Pexels |
 | `src/social.js` | publishing on YouTube, TikTok and Instagram |
+| `src/daily.js` | the daily videos: schedule, review buttons, publishing, history |
+| `src/passages.js` | the passages of the daily videos |
 | `src/cards.js` | image posts (@napi-rs/canvas; Amiri and Noto Sans in `assets/fonts`, SIL OFL; photos in `assets/photos`) |
 | `src/azkar-titles.js`, `src/names-meanings.js` | chapter titles and name meanings in six languages |
 | `src/panel.js` | the live panel: its view, posting, pinning and updating |

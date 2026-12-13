@@ -1,0 +1,79 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { writeFile, mkdtemp, stat } from "node:fs/promises";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { Store } from "../src/db.js";
+import { BOT, DailyVideos, dueSlot, localNow, shuffled, titleFor, videoConfig } from "../src/daily.js";
+import { PASSAGES, passageId } from "../src/passages.js";
+
+test("settings from the environment", () => {
+  const c = videoConfig({ VIDEO_TIMES: "07:30, 20:00, 25:00", VIDEO_REVIEW_CHANNEL: "C1", VIDEO_REVIEWERS: "U1,U2", VIDEO_RECITERS: "ar.alafasy,nobody" });
+  assert.deepEqual(c.times, ["07:30", "20:00"], "a wrong time is dropped");
+  assert.equal(c.review, "C1");
+  assert.deepEqual(c.reviewers, ["U1", "U2"]);
+  assert.deepEqual(c.reciters, ["ar.alafasy"]);
+  assert.equal(c.brand, "zrzur.com");
+  assert.equal(c.auto, false, "publishing without review only when asked");
+  assert.equal(videoConfig({}).tz, "Asia/Riyadh");
+});
+
+test("the time slots", () => {
+  // 17:05 UTC is 20:05 in Riyadh
+  const now = localNow("Asia/Riyadh", new Date("2026-12-13T17:05:00Z"));
+  assert.deepEqual(now, { day: "2026-12-13", minutes: 20 * 60 + 5 });
+  assert.equal(dueSlot(["20:00"], now, []), "2026-12-13 20:00");
+  assert.equal(dueSlot(["20:00"], now, ["2026-12-13 20:00"]), null, "once a day");
+  assert.equal(dueSlot(["21:00"], now, []), null, "not before its time");
+  assert.equal(dueSlot(["09:00"], now, []), null, "not hours late");
+});
+
+test("the passages: whole, valid, each once in a round", () => {
+  assert.ok(PASSAGES.length >= 40);
+  for (const [s, a, b] of PASSAGES) assert.ok(s >= 1 && s <= 114 && a >= 1 && b >= a, passageId([s, a, b]));
+  assert.equal(new Set(PASSAGES.map(passageId)).size, PASSAGES.length, "no passage twice");
+  const order = shuffled(PASSAGES.length);
+  assert.deepEqual([...order].sort((x, y) => x - y), PASSAGES.map((_, k) => k));
+  assert.equal(titleFor(94, 5, 8, "ar.alafasy"), "Surah Ash-Sharh 94:5-8 · مشاري العفاسي #Shorts");
+});
+
+test("review buttons: only reviewers; publish goes to every platform and is recorded", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "daily-"));
+  const file = join(dir, "v.mp4");
+  await writeFile(file, "video");
+  const store = new Store(":memory:");
+  const sent = [];
+  const client = { messages: { send: async (channel, m) => (sent.push({ channel, m }), { _id: "M2" }) } };
+  const published = [];
+  const platform = { name: "tiktok", publish: async (x) => (published.push(x), { id: "P1", privacy: "SELF_ONLY" }) };
+  const daily = new DailyVideos({ client, store, quran: {}, footage: {}, platforms: [platform], work: dir, log: {},
+    config: { ...videoConfig({ VIDEO_REVIEW_CHANNEL: "C1", VIDEO_REVIEWERS: "U1" }) } });
+  store.set(BOT, "videos", { order: [], pos: 0, reciter: 0, done: [], history: [],
+    pending: { abc: { id: "abc", file, surah: 94, from: 5, to: 8, reciter: "ar.alafasy", caption: "cap", title: "t", made: Date.now(), message: "M1" } } });
+
+  const updates = [];
+  const button = (user, id = "video:publish:abc") => ({ customId: id, user: { id: user }, message: { content: "x" },
+    reply: async (m) => updates.push(["reply", m]), update: async (m) => updates.push(["update", m]) });
+  await daily.onButton(button("U9"), () => true);
+  assert.equal(updates[0][0], "reply", "not a reviewer");
+  assert.equal(published.length, 0);
+
+  await daily.onButton(button("U1"), () => false);
+  assert.equal(published.length, 1);
+  assert.equal(published[0].caption, "cap");
+  assert.match(sent.at(-1).m.content, /tiktok: P1 \(private until TikTok audits the app\)/);
+  const state = store.get(BOT, "videos");
+  assert.equal(Object.keys(state.pending).length, 0);
+  assert.equal(state.history[0].passage, "94:5-8");
+  assert.equal(await stat(file).then(() => true, () => false), false, "the file goes once published");
+
+  await daily.onButton(button("U1"), () => false);
+  assert.match(updates.at(-1)[1].content, /no longer waiting/, "a second press does nothing");
+});
+
+test("off until there is somewhere to send the video", () => {
+  const off = new DailyVideos({ client: {}, store: new Store(":memory:"), quran: {}, footage: {}, platforms: [], work: ".", config: videoConfig({}) });
+  assert.equal(off.enabled, false);
+  const auto = new DailyVideos({ client: {}, store: new Store(":memory:"), quran: {}, footage: {}, platforms: [{ name: "x" }], work: ".", config: videoConfig({ VIDEO_AUTO_PUBLISH: "true" }) });
+  assert.equal(auto.enabled, true);
+});

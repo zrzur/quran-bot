@@ -21,6 +21,7 @@ export const THEMES = [
 const PEOPLE = new RegExp(`\\b(${[
   "person", "people", "man", "men", "woman", "women", "girl", "boy", "child", "kids?", "couple", "hikers?", "tourists?", "walking", "selfie", "crowd", "face",
   "pool", "fountain", "building", "architecture", "city", "urban", "street", "road", "cars?", "house", "hotel", "interior", "bridge", "boat",
+  "ski", "skiing", "fences?", "net", "ropes?", "poles?", "cables?", "wires?", "lift", "tents?", "cabin", "signs?", "window", "train", "plane", "green screen",
   "dog", "cat", "horse", "cow", "bird", "animal",
 ].join("|")})\\b`, "i");
 
@@ -48,7 +49,7 @@ export function pickPixabay(hits, { minSeconds = 10, avoid = new Set() } = {}) {
 export function pickCoverr(hits, { minSeconds = 10, avoid = new Set() } = {}) {
   const fits = hits.filter((h) =>
     h.duration >= minSeconds && !avoid.has(`coverr-${h.id}`) && h.urls?.mp4 && !h.is_ai_generated && !h.is_premium &&
-    !PEOPLE.test(`${h.title ?? ""} ${(h.tags ?? []).join(" ")}`));
+    !PEOPLE.test(`${h.title ?? ""} ${h.description ?? ""} ${(h.tags ?? []).join(" ")}`));
   // the sharpest first: a portrait clip, or a large landscape one cropped to portrait
   const best = fits.filter((h) => h.is_vertical || (h.max_height ?? 0) >= 1080);
   const pool = best.length ? best : fits;
@@ -118,7 +119,7 @@ export class Footage {
     await this.#download(hit.urls.mp4, file);
     // counted as a download, as Coverr asks when the file is fetched by the app
     await this.fetch(`https://api.coverr.co/videos/${hit.id}/stats/downloads`, { method: "PATCH", headers: { "x-api-key": this.coverrKey } }).catch(() => {});
-    return { file, still: false, credit: "Video: Coverr (coverr.co)", theme, id: hit.id, title: hit.title };
+    return { file, still: false, credit: "Video: Coverr (coverr.co)", theme, id: hit.id, key: `coverr-${hit.id}`, title: hit.title };
   }
 
   async #pixabay(theme, minSeconds) {
@@ -131,7 +132,7 @@ export class Footage {
     const best = pixabayFile(hit);
     const file = join(this.dir, `pixabay-${hit.id}-${best.width}.mp4`);
     await this.#download(best.url, file);
-    return { file, still: false, credit: `Video: ${hit.user ?? "Pixabay"} (Pixabay)`, theme, id: hit.id };
+    return { file, still: false, credit: `Video: ${hit.user ?? "Pixabay"} (Pixabay)`, theme, id: hit.id, key: `pixabay-${hit.id}` };
   }
 
   async #pexels(theme, minSeconds) {
@@ -144,6 +145,6 @@ export class Footage {
     const best = bestFile(video);
     const file = join(this.dir, `pexels-${video.id}-${best.width}.mp4`);
     await this.#download(best.link, file);
-    return { file, still: false, credit: `Video: ${video.user?.name ?? "Pexels"} (Pexels)`, theme, id: video.id };
+    return { file, still: false, credit: `Video: ${video.user?.name ?? "Pexels"} (Pexels)`, theme, id: video.id, key: video.id };
   }
 }

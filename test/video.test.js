@@ -78,6 +78,7 @@ test("captions and footage choice", () => {
     { id: "b", duration: 20, title: "Hiker on a ridge", tags: ["mountain"], is_vertical: true, urls: { mp4: "https://x/b" } },
     { id: "c", duration: 20, title: "Forest", tags: [], is_vertical: true, is_ai_generated: true, urls: { mp4: "https://x/c" } },
     { id: "d", duration: 6, title: "Lake", tags: [], is_vertical: true, urls: { mp4: "https://x/d" } },
+    { id: "e", duration: 20, title: "Land covered in snow", description: "An aerial shot of a ski slope", tags: ["mountains"], is_vertical: true, urls: { mp4: "https://x/e" } },
   ];
   assert.equal(pickCoverr(cov).id, "a", "no people, no AI, long enough");
 });
@@ -133,7 +134,7 @@ test("publishing: YouTube, TikTok and Instagram requests", async () => {
     ]);
     const i = new Instagram({ userId: "u", token: "tok", fetchImpl: ig, pollMs: 0 });
     assert.deepEqual(await i.publish({ file, caption: "c" }), { id: "m1" });
-    assert.match(ig.calls[1].url, /rupload\.facebook\.com\/ig-api-upload\/v21\.0\/c1/);
+    assert.match(ig.calls[1].url, /rupload\.facebook\.com\/ig-api-upload\/v24.0\/c1/);
     assert.equal(ig.calls[1].init.headers.file_size, "1234");
 
     // one platform failing does not stop the others

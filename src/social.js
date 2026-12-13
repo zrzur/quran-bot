@@ -120,18 +120,29 @@ export class TikTok {
     const creator = await this.#api("/v2/post/publish/creator_info/query/", token);
     const levels = creator.privacy_level_options ?? ["SELF_ONLY"];
     const privacy = levels.includes(this.privacy) ? this.privacy : levels.includes("SELF_ONLY") ? "SELF_ONLY" : levels[0];
-    const size = (await stat(file)).size;
-    // one chunk for files up to 64 MB (a minute of video is about 5–15 MB)
+    const bytes = await readFile(file);
+    const size = bytes.length;
+    // TikTok's rules: up to 64 MB in one piece; above, pieces of 32 MB, the last one taking the
+    // rest (it may be up to 128 MB); the count is the size divided by the piece, rounded down
+    const chunk = size <= 64 * 2 ** 20 ? size : 32 * 2 ** 20;
+    const count = Math.max(1, Math.floor(size / chunk));
     const init = await this.#api("/v2/post/publish/video/init/", token, {
-      post_info: { title: caption.slice(0, 2200), privacy_level: privacy, disable_comment: false, disable_duet: false, disable_stitch: false },
-      source_info: { source: "FILE_UPLOAD", video_size: size, chunk_size: size, total_chunk_count: 1 },
+      post_info: {
+        title: caption.slice(0, 2200), privacy_level: privacy, disable_comment: false, disable_duet: false, disable_stitch: false,
+        video_cover_timestamp_ms: 1500,
+      },
+      source_info: { source: "FILE_UPLOAD", video_size: size, chunk_size: chunk, total_chunk_count: count },
     });
-    const put = await this.fetch(init.upload_url, {
-      method: "PUT",
-      headers: { "Content-Type": "video/mp4", "Content-Length": String(size), "Content-Range": `bytes 0-${size - 1}/${size}` },
-      body: await readFile(file),
-    });
-    if (!put.ok) throw new Error(`TikTok upload: HTTP ${put.status}`);
+    for (let k = 0; k < count; k++) {
+      const first = k * chunk;
+      const last = k === count - 1 ? size - 1 : first + chunk - 1;
+      const put = await this.fetch(init.upload_url, {
+        method: "PUT",
+        headers: { "Content-Type": "video/mp4", "Content-Length": String(last - first + 1), "Content-Range": `bytes ${first}-${last}/${size}` },
+        body: bytes.subarray(first, last + 1),
+      });
+      if (!put.ok) throw new Error(`TikTok upload (piece ${k + 1}/${count}): HTTP ${put.status}`);
+    }
     for (let k = 0; k < 60; k++) {
       const status = await this.#api("/v2/post/publish/status/fetch/", token, { publish_id: init.publish_id });
       if (status.status === "PUBLISH_COMPLETE") return { id: init.publish_id, privacy };
@@ -151,10 +162,11 @@ export class TikTok {
 export class Instagram {
   static fromEnv(env = process.env, opts = {}) {
     if (!env.INSTAGRAM_USER_ID || !env.INSTAGRAM_TOKEN) return null;
-    return new Instagram({ userId: env.INSTAGRAM_USER_ID, token: env.INSTAGRAM_TOKEN, ...opts });
+    return new Instagram({ userId: env.INSTAGRAM_USER_ID, token: env.INSTAGRAM_TOKEN, version: env.INSTAGRAM_API_VERSION ?? "v24.0", ...opts });
   }
 
-  constructor({ userId, token, version = "v21.0", fetchImpl = fetch, pollMs = 5000 }) {
+  // Meta asks to check a container about once a minute; a Reel is usually ready in one or two
+  constructor({ userId, token, version = "v24.0", fetchImpl = fetch, pollMs = 20_000 }) {
     Object.assign(this, { userId, token, version, fetch: fetchImpl, pollMs });
     this.name = "instagram";
   }
@@ -174,11 +186,11 @@ export class Instagram {
       body: bytes,
     });
     await json(up, "Instagram upload");
-    for (let k = 0; k < 60; k++) {
+    for (let k = 0; k < 30; k++) {
       const status = await json(await this.fetch(this.#graph(`${container.id}?fields=status_code&access_token=${encodeURIComponent(this.token)}`)), "Instagram status");
       if (status.status_code === "FINISHED") break;
       if (status.status_code === "ERROR" || status.status_code === "EXPIRED") throw new Error(`Instagram processing: ${status.status_code}`);
-      if (k === 59) throw new Error("Instagram processing: still not ready");
+      if (k === 29) throw new Error("Instagram processing: still not ready after 10 minutes");
       await sleep(this.pollMs);
     }
     const done = await json(

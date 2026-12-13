@@ -5,7 +5,7 @@
 import { spawn } from "node:child_process";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { renderVideoShade, renderVideoText, VIDEO_HEIGHT, VIDEO_WIDTH } from "./cards.js";
+import { renderVideoShade, renderVideoText, typeset, VIDEO_HEIGHT, VIDEO_WIDTH } from "./cards.js";
 import { surahName } from "./i18n.js";
 
 /** Recitations with one mp3 per ayah on cdn.islamic.network */
@@ -185,6 +185,9 @@ export async function makeVideo({
   return { file: out, seconds: total, surah, from, to: last, reciter, caption: caption(quran, surah, from, last, reciter, lang) };
 }
 
+/** Cut a text at a word, not inside one */
+const short = (text, max) => (text.length <= max ? text : `${text.slice(0, text.lastIndexOf(" ", max - 1))}…`);
+
 const arabicDigits = (n) => String(n).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[d]);
 
 /** A post's text: the passage, the reciter, the meaning's first words, a few hashtags */
@@ -197,8 +200,8 @@ export function caption(quran, surah, from, to, reciter, lang = "en") {
   if (lang !== "ar") {
     const tr = quran.translation(lang, surah, from)?.text;
     lines.push("", `${surahName(surah, lang)} ${surah}:${range}`);
-    if (tr) lines.push(tr.length > 180 ? `${tr.slice(0, 177)}…` : tr);
+    if (tr) lines.push(short(typeset(tr), 220));
   }
-  lines.push("", "#قرآن #القرآن_الكريم #Quran #تلاوة #Islam");
+  lines.push("", "#قرآن #القرآن_الكريم #تلاوة #Quran #Islam #QuranRecitation");
   return lines.join("\n");
 }

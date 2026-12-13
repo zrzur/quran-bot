@@ -6,6 +6,7 @@
 //
 // See README.md for every setting.
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { readFile } from "node:fs/promises";
 import {
   Client, LabelBuilder, ModalBuilder, Permissions, TextInputStyle, EmbedBuilder,
@@ -21,6 +22,9 @@ import { Scheduler, EVERY, FEATURES } from "./scheduler.js";
 import { Quizzes } from "./quiz.js";
 import { Panels, findSurah } from "./panel.js";
 import { render as renderAnyCard } from "./cards.js";
+import { BOT, DailyVideos, videoConfig } from "./daily.js";
+import { Footage } from "./footage.js";
+import { platforms } from "./social.js";
 import { findRadios, findReciters, hasSurah, knownReciter, loadCatalogue, looseName, radio, radioLabel, reciterFor, surahUrl } from "./reciters.js";
 import { allSurahNames } from "./surahs.js";
 import { CMD, LANGS, interval, localizations, pickLang, reciterName, surahName, t } from "./i18n.js";
@@ -81,6 +85,15 @@ function kahfAudio(serverId) {
   return hasSurah("alafasy", 18) ? surahUrl("alafasy", 18) : null;
 }
 const quizzes = new Quizzes({ client, quran, store, log });
+// The daily Quran videos for the bot's own social accounts (proposal 0039, src/daily.js)
+const daily = new DailyVideos({
+  client, store, quran, log, ffmpeg: FFMPEG, ffprobe: env.FFPROBE_PATH ?? "ffprobe",
+  config: videoConfig(env),
+  work: join(DATA_DIR, "videos"),
+  footage: new Footage({ dir: join(DATA_DIR, "footage"), assets: fileURLToPath(new URL("../assets/", import.meta.url)), log }),
+  // TikTok replaces the refresh token at each use: the latest is kept in the database
+  platforms: platforms(env, { tiktok: { tokens: { get: () => store.get(BOT, "tiktok-refresh"), set: (v) => store.set(BOT, "tiktok-refresh", v) } } }),
+});
 const panels = new Panels({
   client, store, quran, log, appUrl: APP_URL,
   stationFor: (serverId, create) => stationFor(serverId, create),
@@ -867,6 +880,8 @@ async function lockRooms(server, textId, voiceId) {
   }
 }
 
+client.component("video:", guard((i) => daily.onButton(i, canManage)));
+
 client.component("panel:", guard(async (i) => {
   const lang = langOf(i);
   const server = i.serverId;
@@ -1003,6 +1018,7 @@ void showStatus();
   names = await loadNames({ cacheDir: CACHE_DIR, log });
   scheduler.start();
   panels.refreshAll();
+  daily.start();
 })();
 
 let stopping = false;
@@ -1011,6 +1027,7 @@ async function shutdown(signal) {
   stopping = true;
   log.info(`${signal}: saving and leaving voice`);
   scheduler.stop();
+  daily.stop();
   await Promise.all([...stations.values()].map((s) => s.close()));
   await Promise.all([...stations.values()].map((s) => s.running?.catch(() => {})));
   store.close();
