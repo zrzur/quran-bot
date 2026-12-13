@@ -72,8 +72,8 @@ export function ffmpegArgs({ background, still, shade, texts, audios, times, tot
   const frames = Math.round(total * FPS);
   // cover the frame at twice the size, then push in slowly: zooming a large picture keeps it smooth
   const filters = [
-    `[0:v]scale=${VIDEO_WIDTH * 2}:${VIDEO_HEIGHT * 2}:force_original_aspect_ratio=increase,crop=${VIDEO_WIDTH * 2}:${VIDEO_HEIGHT * 2},setsar=1,fps=${FPS},` +
-      `zoompan=z='1+${ZOOM}*on/${frames}':d=1:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=${VIDEO_WIDTH}x${VIDEO_HEIGHT}:fps=${FPS},` +
+    `[0:v]scale=${VIDEO_WIDTH * 2}:${VIDEO_HEIGHT * 2}:force_original_aspect_ratio=increase:flags=lanczos,crop=${VIDEO_WIDTH * 2}:${VIDEO_HEIGHT * 2},setsar=1,fps=${FPS},` +
+      `zoompan=z='1+${ZOOM}*on/${frames}':d=1:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=${VIDEO_WIDTH}x${VIDEO_HEIGHT}:fps=${FPS},unsharp=5:5:0.4,` +
       `eq=saturation=0.92,format=yuv420p[bg]`,
     `[bg][1:v]overlay=format=auto[v0]`,
   ];
@@ -91,13 +91,14 @@ export function ffmpegArgs({ background, still, shade, texts, audios, times, tot
   filters.push(
     `${audios.map((_, k) => `[${firstAudio + k}:a]`).join("")}concat=n=${audios.length}:v=0:a=1,` +
       `adelay=${lead}|${lead},apad,atrim=0:${total.toFixed(2)},afade=t=out:st=${(total - 0.8).toFixed(2)}:d=0.8,` +
-      `aresample=48000[aout]`,
+      `loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000[aout]`,
   );
   args.push(
     "-filter_complex", filters.join(";"),
     "-map", "[vout]", "-map", "[aout]",
-    "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-profile:v", "high", "-pix_fmt", "yuv420p", "-r", String(FPS),
-    "-c:a", "aac", "-b:a", "160k", "-ac", "2",
+    "-c:v", "libx264", "-preset", "slow", "-crf", "17", "-maxrate", "14M", "-bufsize", "28M", "-profile:v", "high", "-level", "4.2",
+    "-pix_fmt", "yuv420p", "-r", String(FPS), "-g", String(FPS * 2), "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
+    "-c:a", "aac", "-b:a", "192k", "-ac", "2",
     "-movflags", "+faststart", "-t", total.toFixed(2), out,
   );
   return args;
@@ -110,11 +111,11 @@ export function ffmpegArgs({ background, still, shade, texts, audios, times, tot
  * @param reciter     a key of VIDEO_RECITERS
  * @param background  a video file (footage) or an image (with still: true)
  * @param lang        the language of the meaning under each ayah ("ar": none)
- * @param top         a small line at the top of the video (the channel's name), or none
+ * @param brand       the channel's name, small under each ayah's reference, or none
  * @returns { file, seconds, surah, from, to, caption }
  */
 export async function makeVideo({
-  quran, surah, from, to = from, reciter = "ar.alafasy", background, still = false, lang = "en", top = null,
+  quran, surah, from, to = from, reciter = "ar.alafasy", background, still = false, lang = "en", brand = null,
   work, out, maxSeconds = 58, ffmpeg = "ffmpeg", ffprobe = "ffprobe", fetchImpl = fetch, log = console,
 }) {
   if (!quran.valid(surah, from) || !quran.valid(surah, to) || to < from) throw new Error(`no such passage ${surah}:${from}-${to}`);
@@ -148,7 +149,7 @@ export async function makeVideo({
     const file = join(work, `text-${a}.png`);
     const tr = lang === "ar" ? null : quran.translation(lang, surah, a);
     const ref = lang === "ar" ? `${surahName(surah, "ar")} ${arabicDigits(a)}` : `${surahName(surah, lang)} ${surah}:${a}`;
-    await writeFile(file, renderVideoText({ lang, main: `${quran.text(surah, a)} ﴿${arabicDigits(a)}﴾`, sub: tr?.text ?? null, ref, top }));
+    await writeFile(file, renderVideoText({ lang, main: `${quran.text(surah, a)} ﴿${arabicDigits(a)}﴾`, sub: tr?.text ?? null, ref, brand }));
     texts.push(file);
   }
 

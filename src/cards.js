@@ -160,9 +160,10 @@ export function renderVideoShade() {
 
 /**
  * One ayah's text, transparent, for the time it is recited.
- * @param top  a small line above the ayah (the channel's name), or none
+ * @param brand  the channel's name, small under the reference (the top of the frame is covered
+ *               by the platforms' tabs), or none
  */
-export function renderVideoText({ lang = "en", main, quran = true, sub = null, ref = null, top = null }) {
+export function renderVideoText({ lang = "en", main, quran = true, sub = null, ref = null, brand = null }) {
   const width = 860;
   const cjk = lang === "zh-Hans";
   let rows;
@@ -171,6 +172,7 @@ export function renderVideoText({ lang = "en", main, quran = true, sub = null, r
       row(quran ? String(main).trim() : tidy(main), `${size}px "${quran ? "Amiri Quran" : "Amiri Bold"}"`, IVORY, Math.round(size * (quran ? 1.95 : 1.62)), { width }),
       row(tidy(sub ?? ""), uiFont(lang, size > 60 ? 42 : 36), SOFT, size > 60 ? 62 : 54, { width: width - 20, cjk, max: 7, gap: 26 }),
       row(ref ? `[ ${ref} ]` : null, uiFont(ref && isArabic(ref) ? "ar" : lang, 40), GOLD, 66, { gap: 22 }),
+      row(brand, uiFont(brand && isArabic(brand) ? "ar" : lang, 30), "rgba(247,243,234,0.62)", 50, { gap: 56 }),
     ].filter(Boolean);
     if (heightOf(rows) <= SAFE_BOTTOM - SAFE_TOP) break;
   }
@@ -180,16 +182,17 @@ export function renderVideoText({ lang = "en", main, quran = true, sub = null, r
   g.textBaseline = "middle";
   g.shadowColor = "rgba(0,0,0,0.6)";
   g.shadowBlur = 16;
-  if (top) {
-    g.font = uiFont(isArabic(top) ? "ar" : lang, 34);
-    g.fillStyle = SOFT;
-    g.direction = isArabic(top) ? "rtl" : "ltr";
-    g.fillText(top, VIDEO_WIDTH / 2, 170);
-  }
   const h = heightOf(rows);
   // centred on the middle of the frame, inside the safe area
   let y = Math.min(Math.max(SAFE_TOP, MIDDLE - h / 2), SAFE_BOTTOM - h);
-  for (const r of rows) {
+  for (const [k, r] of rows.entries()) {
+    if (brand && k === rows.length - 1) {
+      // a short line between the reference and the name
+      g.shadowBlur = 0;
+      g.fillStyle = "rgba(230,207,152,0.55)";
+      g.fillRect(VIDEO_WIDTH / 2 - 40, y + r.gap / 2 - 1, 80, 2);
+      g.shadowBlur = 16;
+    }
     y += r.gap;
     g.font = r.font;
     g.fillStyle = r.color;

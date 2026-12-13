@@ -140,12 +140,14 @@ the meaning under it, the reference). 1080x1920, 30 fps, under a minute.
     node src/video-cli.js --surah 94 --from 1 --to 8 --bg assets/photos/sea.jpg --lang en --out out.mp4
 
 `--bg` takes a video or an image, `--reciter` one of `ar.alafasy`, `ar.husarymujawwad`,
-`ar.minshawimujawwad`, `ar.abdulbasitmurattal`, `ar.mahermuaiqly`, `--top` a small line at the
-top. The caption for the post is written next to the video (`out.txt`). In Docker:
+`ar.minshawimujawwad`, `ar.abdulbasitmurattal`, `ar.mahermuaiqly`, `--brand` the channel's name,
+small under each ayah. The caption for the post is written next to the video (`out.txt`). In Docker:
 `docker run --rm -v quran-data:/data -v "$PWD/out:/out" zrzur-quran-bot node src/video-cli.js ... --out /out/x.mp4`.
 
-**Footage.** With `PEXELS_API_KEY` (free, pexels.com/api) the bot takes calm nature clips from
-Pexels (licence: free use and editing, on social media too); without it, its photos.
+**Footage.** With `PEXELS_API_KEY` (free, pexels.com/api) and/or `PIXABAY_API_KEY` (free,
+pixabay.com/api/docs) the bot takes calm nature clips from Pexels and Pixabay in turn (both
+licences: free use and editing, on social media too); without them, its photos. Never from
+YouTube, TikTok or Instagram: their terms forbid it and the videos belong to their makers.
 
 **Publishing** (`src/social.js`), each platform on only when its keys are set. The accounts and
 the developer apps are made by a person; the keys go into `.env`, never into a chat or the repo.

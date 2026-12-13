@@ -7,14 +7,14 @@ import { tmpdir } from "node:os";
 import { loadImage } from "@napi-rs/canvas";
 import { renderVideoText, renderVideoShade, VIDEO_WIDTH, VIDEO_HEIGHT } from "../src/cards.js";
 import { caption, ffmpegArgs, timeline, VIDEO_RECITERS } from "../src/video.js";
-import { bestFile, pickVideo, THEMES } from "../src/footage.js";
+import { bestFile, pickPixabay, pickVideo, pixabayFile, THEMES } from "../src/footage.js";
 import { Instagram, TikTok, YouTube, platforms, publishEverywhere } from "../src/social.js";
 
 test("video layers: 9:16, transparent, every language", async () => {
   const shade = await loadImage(renderVideoShade());
   assert.deepEqual([shade.width, shade.height], [VIDEO_WIDTH, VIDEO_HEIGHT]);
   for (const lang of ["ar", "en", "de", "fr", "es", "ru", "zh-Hans"]) {
-    const png = renderVideoText({ lang, main: "أَلَمۡ نَشۡرَحۡ لَكَ صَدۡرَكَ ﴿١﴾", sub: lang === "ar" ? null : "meaning", ref: "Ash-Sharh 94:1", top: "Zrzur · Quran" });
+    const png = renderVideoText({ lang, main: "أَلَمۡ نَشۡرَحۡ لَكَ صَدۡرَكَ ﴿١﴾", sub: lang === "ar" ? null : "meaning", ref: "Ash-Sharh 94:1", brand: "Zrzur · Quran" });
     assert.equal(png.subarray(1, 4).toString(), "PNG", lang);
   }
   // a very long ayah gets smaller, never fails
@@ -34,6 +34,7 @@ test("video timing and the FFmpeg command", () => {
   assert.ok(graph.includes("[5:a][6:a][7:a]concat=n=3"));
   assert.ok(graph.includes("between(t,4.100,8.100)"), "each ayah shows while it is recited");
   assert.ok(graph.includes("zoompan"), "the camera moves in");
+  assert.ok(graph.includes("loudnorm=I=-14"), "loudness for phones");
   assert.deepEqual(args.slice(args.indexOf("-map"), args.indexOf("-map") + 4), ["-map", "[vout]", "-map", "[aout]"]);
   const still = ffmpegArgs({ background: "p.jpg", still: true, shade: "s.png", texts: ["t.png"], audios: ["a.mp3"], times: timeline([2]), total: 4, out: "o.mp4" });
   assert.ok(still.includes("-loop") && !still.includes("-stream_loop"));
@@ -60,6 +61,12 @@ test("captions and footage choice", () => {
   assert.equal(pickVideo(videos).id, 3, "long enough, no people");
   assert.equal(pickVideo(videos, { avoid: new Set([3]) }), null);
   assert.ok(THEMES.length >= 10);
+  const hits = [
+    { id: 7, duration: 30, tags: "mountains, fog, nature", videos: { large: { url: "https://x/l", width: 1920, height: 1080 }, small: { url: "https://x/s", width: 640, height: 360 } } },
+    { id: 8, duration: 30, tags: "woman, mountains", videos: { large: { url: "https://x/l2", width: 1920, height: 1080 } } },
+  ];
+  assert.equal(pixabayFile(hits[0]).width, 1920);
+  assert.equal(pickPixabay(hits).id, 7, "no people");
 });
 
 /** A fake network: answers in order, records the requests */
