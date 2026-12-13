@@ -238,8 +238,8 @@
     },
     {
       "path": "src/daily.js",
-      "sha256": "3943e584d21c0a78c5b391cd3a112a30e2ef0a584314875a56d3526158f7fbdc",
-      "bytes": 17270,
+      "sha256": "9e59cca888cc22a276663966fce30b386e27898dacb0889873015a2a4e119f07",
+      "bytes": 17828,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -250,8 +250,8 @@
     },
     {
       "path": "src/footage.js",
-      "sha256": "e067a73a5c8f6eb664607573d9004ecdfd3cb085bd4c3ec48e732e0237876d98",
-      "bytes": 11292,
+      "sha256": "4bb9f2962bb53a5a4b193e7e9173edd202b9c398c25879d39236c17efb2e01cf",
+      "bytes": 11901,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -292,8 +292,8 @@
     },
     {
       "path": "src/passages.js",
-      "sha256": "8ea9eea1e8355f6ea1d7f74f78e02b163728706484acfc8fc43c00d0ab3c050e",
-      "bytes": 3586,
+      "sha256": "a4ec4ec351d25f6b68b992f8cb8340ab694a10511f601f535663d832f36812f7",
+      "bytes": 5868,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -370,8 +370,8 @@
     },
     {
       "path": "src/video.js",
-      "sha256": "d575f3bb85c652f3cc94cbba9043f173da608407185cc62db6a4f826df5677fd",
-      "bytes": 12099,
+      "sha256": "9b9ae9c8adabc426e718472cbc6b4045a2cdef3e6c00f64b1d23aa41ed48011b",
+      "bytes": 12531,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -388,8 +388,8 @@
     },
     {
       "path": "test/daily.test.js",
-      "sha256": "d70c80710e8c3df5e027a698edb0c82c398b109b33646010da835ef2d5f69471",
-      "bytes": 5763,
+      "sha256": "cfe32ee8ab6e0d3a8e158d5de0678664ef8b220d16139a01e870f4017c294fe2",
+      "bytes": 6408,
       "category": "synthetic-test-source-or-fixture"
     },
     {
@@ -406,8 +406,8 @@
     },
     {
       "path": "test/video.test.js",
-      "sha256": "8bc43d429039154765bef9270a10244200b312c899ad2965f5953a42f2a0f5a0",
-      "bytes": 9852,
+      "sha256": "197bd94ed36ec2b5a9eb7cdf5d3c590b3c783b6b52976f9a6cf6539afa6a9a38",
+      "bytes": 10350,
       "category": "synthetic-test-source-or-fixture"
     },
     {
