@@ -176,7 +176,7 @@ export async function makeVideo({
     // "سورة الشرح · ٥"; another language only on request ("Ash-Sharh · 94:5")
     const ref = lang === "ar" ? `سورة ${surahName(surah, "ar")} · ${arabicDigits(a)}` : `${surahName(surah, lang).replace(/'/g, "’")} · ${surah}:${a}`;
     // the ayah ends in the mushaf's circle with its number
-    const screens = videoScreens(`${quran.text(surah, a)} ۝${arabicDigits(a)}`);
+    const screens = videoScreens(`${quran.text(surah, a).replace(/^۞\s*/, "")} ۝${arabicDigits(a)}`);
     const tr = lang === "ar" || screens.length > 1 ? null : quran.translation(lang, surah, a);
     const weights = screens.map((s) => s.replace(/[ً-ٰٟۖ-ۭ\s]/g, "").length);
     const sum = weights.reduce((x, y) => x + y, 0);

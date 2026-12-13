@@ -10,7 +10,8 @@ import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle } from "@zrzur/sdk/bot";
 import { duration, makeVideo, VIDEO_RECITERS } from "./video.js";
-import { PASSAGES, passageId } from "./passages.js";
+import { PASSAGES, THEMED, passageId } from "./passages.js";
+import { sceneOf } from "./scene.js";
 import { shuffled } from "./daily.js";
 import { t } from "./i18n.js";
 
@@ -68,9 +69,9 @@ export class Submissions {
     void this.#work();
   }
 
-  async #reply(message, content) {
+  async #reply(message, content, files = undefined) {
     try {
-      await this.client.messages.send(message.channelId, { content, replyTo: [{ id: message.id, mention: false }] });
+      await this.client.messages.send(message.channelId, { content, files, replyTo: [{ id: message.id, mention: false }] });
     } catch (error) {
       this.log.warn?.(`[${message.guildId}] submissions reply: ${error.message}`);
     }
@@ -100,12 +101,24 @@ export class Submissions {
     }
   }
 
-  /** The next passage and reciter of a server, in turn */
-  #next(server, skip = null) {
-    const s = this.store.get(server, "subturn", { order: [], pos: 0, reciter: 0 });
-    if (!s.order?.length || s.pos >= s.order.length) Object.assign(s, { order: shuffled(PASSAGES.length), pos: 0 });
-    let passage = PASSAGES[s.order[s.pos++] % PASSAGES.length];
-    if (skip && passageId(passage) === skip) passage = PASSAGES[s.order[(s.pos++) % s.order.length] % PASSAGES.length];
+  /**
+   * The next passage and reciter of a server: one about what the clip shows when its scene was
+   * read (not one of the last few used there), else the next of all the passages in turn
+   */
+  #next(server, skip = null, theme = null) {
+    const s = this.store.get(server, "subturn", { order: [], pos: 0, reciter: 0, recent: [] });
+    let passage;
+    const fitting = (THEMED[theme] ?? []).filter((p) => passageId(p) !== skip);
+    if (fitting.length) {
+      const fresh = fitting.filter((p) => !(s.recent ?? []).includes(passageId(p)));
+      const pool = fresh.length ? fresh : fitting;
+      passage = pool[Math.floor(Math.random() * pool.length)];
+    } else {
+      if (!s.order?.length || s.pos >= s.order.length) Object.assign(s, { order: shuffled(PASSAGES.length), pos: 0 });
+      passage = PASSAGES[s.order[s.pos++] % PASSAGES.length];
+      if (skip && passageId(passage) === skip) passage = PASSAGES[s.order[(s.pos++) % s.order.length] % PASSAGES.length];
+    }
+    s.recent = [...(s.recent ?? []), passageId(passage)].slice(-8);
     const reciters = Object.keys(VIDEO_RECITERS);
     const reciter = reciters[s.reciter++ % reciters.length];
     this.store.set(server, "subturn", s);
@@ -124,7 +137,9 @@ export class Submissions {
       if (!(seconds >= MIN_SECONDS && seconds <= MAX_SECONDS)) throw Object.assign(new Error(`length ${seconds}`), { lengthProblem: true });
       job.source = source;
     }
-    let { passage, reciter } = this.#next(job.server, skip);
+    // ayahs about what the clip shows (night, sea, sky, green land, mountains, clouds, light)
+    if (job.theme === undefined) job.theme = (await sceneOf(source, { ffmpeg: this.ffmpeg, ffprobe: this.ffprobe }))?.theme ?? null;
+    let { passage, reciter } = this.#next(job.server, skip, job.theme);
     const [surah, from, to] = passage;
     const out = join(dir, `quran-${Date.now().toString(36)}.mp4`);
     const make = (who) => makeVideo({
@@ -147,15 +162,18 @@ export class Submissions {
       new ButtonBuilder().setCustomId(`sub:again:${id}`).setLabel(t("vidOtherAyah", lang)).setStyle(ButtonStyle.Secondary),
       new ButtonBuilder().setCustomId(`sub:no:${id}`).setLabel(t("vidReject", lang)).setStyle(ButtonStyle.Danger),
     );
+    const data = await readFile(out);
+    const name = `quran-${surah}-${from}.mp4`;
     const sent = await this.client.messages.send(cfg.review, {
       content: `**${t("subReview", lang, { user: `<@${job.user}>`, passage: pid, reciter: VIDEO_RECITERS[reciter] })}**\n\n${made.caption}`,
-      files: [{ name: `quran-${surah}-${from}.mp4`, data: await readFile(out) }],
+      files: [{ name, data }],
       components: [row],
     });
     const pending = this.store.get(job.server, "subpending", {});
     pending[id] = { ...job, file: out, surah, from, to: made.to, reciter, caption: made.caption, review: sent?._id ?? null, made: Date.now(), passage: pid };
     this.store.set(job.server, "subpending", pending);
-    if (!skip) await this.#reply({ channelId: job.channel, id: job.message, guildId: job.server }, t("subReady", lang, { channel: `<#${cfg.gallery}>` }));
+    // the finished video goes back to its sender at once, under their clip
+    await this.#reply({ channelId: job.channel, id: job.message, guildId: job.server }, t("subReady", lang, { channel: `<#${cfg.gallery}>` }), [{ name, data }]);
   }
 
   /** May this person review? The review role, or Manage Channel */

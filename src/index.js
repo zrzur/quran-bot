@@ -24,6 +24,7 @@ import { Panels, findSurah } from "./panel.js";
 import { render as renderAnyCard } from "./cards.js";
 import { BOT, DailyVideos, videoConfig } from "./daily.js";
 import { buildHome } from "./home.js";
+import { findCities, splitCity } from "./cities.js";
 import { Submissions } from "./submissions.js";
 import { Footage } from "./footage.js";
 import { platforms } from "./social.js";
@@ -215,7 +216,7 @@ const COMMANDS = [
   {
     name: "prayer", ...d("prayer"),
     options: [
-      opt("String", "city", "city", { required: true, max_length: 80 }),
+      opt("String", "city", "city", { required: true, max_length: 100, autocomplete: true }),
       opt("String", "country", "country", { max_length: 80 }),
       opt("Integer", "method", "method", { autocomplete: true }),
       privateOpt,
@@ -247,7 +248,7 @@ const COMMANDS = [
       auto("ayat", "setAyat"),
       sub("adhan", "setAdhan", [
         opt("Channel", "channel", "channelText", { required: true, channel_types: ["Text"] }),
-        opt("String", "city", "city", { required: true, max_length: 80 }),
+        opt("String", "city", "city", { required: true, max_length: 100, autocomplete: true }),
         opt("String", "country", "country", { max_length: 80 }),
         opt("Integer", "method", "method", { autocomplete: true }),
         opt("Role", "role", "role"),
@@ -259,7 +260,7 @@ const COMMANDS = [
       ]),
       sub("create", "setCreate", [opt("Boolean", "everyone", "everyone")]),
       sub("server", "setServer", [
-        opt("String", "city", "cityOpt", { max_length: 80 }),
+        opt("String", "city", "cityOpt", { max_length: 100, autocomplete: true }),
         opt("String", "country", "country", { max_length: 80 }),
       ]),
       sub("off", "setOff", [
@@ -280,7 +281,7 @@ const COMMANDS = [
       sub("show", "jumuahShow", [privateOpt]),
       sub("setup", "jumuahSetup", [
         opt("Channel", "channel", "channelText", { required: true, channel_types: ["Text"] }),
-        opt("String", "city", "cityOpt", { max_length: 80 }),
+        opt("String", "city", "cityOpt", { max_length: 100, autocomplete: true }),
         opt("String", "country", "country", { max_length: 80 }),
         opt("Role", "role", "role"),
         opt("Boolean", "khutbah", "khutbah"),
@@ -392,6 +393,8 @@ function methodOptions(i) {
     .map((m) => ({ name: methodName(m.id, lang).slice(0, 100), value: m.id }));
 }
 client.autocomplete("prayer", "method", methodOptions);
+// cities from the first letters, in the asker's language (src/cities.js)
+for (const command of ["prayer", "setup", "jumuah"]) client.autocomplete(command, "city", (i) => findCities(i.focused?.value, langOf(i)));
 client.autocomplete("setup", "method", methodOptions);
 
 client.autocomplete("azkar", "chapter", (i) =>
@@ -555,8 +558,7 @@ client.command("tasbih", guard(async (i) => {
 
 client.command("prayer", guard(async (i) => {
   const lang = langOf(i);
-  const city = String(i.option("city") ?? "").trim();
-  const country = String(i.option("country") ?? "").trim();
+  const { city, country } = splitCity(i.option("city"), String(i.option("country") ?? "").trim());
   const method = optionNumber(i, "method") ?? 4;
   await i.deferReply({ ephemeral: isPrivate(i) });
   try {
@@ -662,8 +664,9 @@ client.command("setup", needQuran(async (i) => {
     case "server": {
       // the whole Quran setup in this server: rooms, a reviewer role, the features, a welcome
       await i.deferReply({ ephemeral: true });
-      const city = String(i.option("city") ?? "").trim() || "Makkah";
-      const country = String(i.option("country") ?? "").trim() || (city === "Makkah" ? "Saudi Arabia" : "");
+      const picked = splitCity(i.option("city"), String(i.option("country") ?? "").trim());
+      const city = picked.city || "Makkah";
+      const country = picked.country || (city === "Makkah" ? "Saudi Arabia" : "");
       let home;
       try {
         home = await buildHome({ client, store, server, me: client.user?._id ?? client.user?.id, panels, stationFor, log, lang: postLang, city, country, owner: server === HOME });
@@ -704,8 +707,7 @@ client.command("setup", needQuran(async (i) => {
     case "adhan": {
       const cfg = {
         channel: String(i.option("channel")),
-        city: String(i.option("city")).trim(),
-        country: String(i.option("country") ?? "").trim(),
+        ...splitCity(i.option("city"), String(i.option("country") ?? "").trim()),
         method: optionNumber(i, "method") ?? 4,
         role: i.option("role") ? String(i.option("role")) : null,
         morningEvening: i.option("morning_evening") !== false,
@@ -795,11 +797,11 @@ client.command("jumuah", needQuran(async (i) => {
     return say(i, t("jumuahOff", lang));
   }
   const adhan = store.get(server, "adhan");
-  const typed = String(i.option("city") ?? "").trim();
+  const typed = splitCity(i.option("city"), String(i.option("country") ?? "").trim());
   const cfg = {
     channel: String(i.option("channel")),
-    city: typed || adhan?.city,
-    country: typed ? String(i.option("country") ?? "").trim() : (adhan?.country ?? ""),
+    city: typed.city || adhan?.city,
+    country: typed.city ? typed.country : (adhan?.country ?? ""),
     method: adhan?.method ?? 4,
     role: i.option("role") ? String(i.option("role")) : null,
     khutbah: i.option("khutbah") === true,

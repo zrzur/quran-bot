@@ -174,7 +174,7 @@ the developer apps are made by a person; the keys go into `.env`, never into a c
 
 ## Sources
 
-Read from these services; nothing of them is shipped with the bot except the fonts Amiri, Scheherazade New (SIL Global), Noto Sans and Noto Serif, all under the SIL Open Font License 1.1 (`assets/fonts/OFL.txt`, `OFL-ScheherazadeNew.txt`, `OFL-NotoSans.txt`, `OFL-NotoSerif.txt`). Texts are downloaded once
+Read from these services; nothing of them is shipped with the bot except the fonts Amiri, Scheherazade New (SIL Global), Noto Sans and Noto Serif, all under the SIL Open Font License 1.1 (`assets/fonts/OFL.txt`, `OFL-ScheherazadeNew.txt`, `OFL-NotoSans.txt`, `OFL-NotoSerif.txt`). The city suggestions use `assets/cities.json`, made from GeoNames (geonames.org, CC BY 4.0): cities of 100,000 people and more, with their names in Arabic, Russian and Chinese. Texts are downloaded once
 and kept in the data folder.
 
 | What | From |
@@ -210,8 +210,11 @@ The bot's own server, if it has one (`QURAN_HOME_SERVER`), is built the same way
 with one more hidden room where the daily video is reviewed.
 
 **Member videos.** In the "send a video" room members post their own clips (4 s to 2 min, up to
-100 MB, three a day). The bot removes the sound, lays a recitation and the ayahs on the clip, and
-sends it to the review room: Approve and post, Other ayahs, Reject. Approved videos go to the
+100 MB, three a day). The bot reads the clip's light and colours (night, sea, sky, green land,
+mountains, clouds, morning light) and picks ayahs about that scene (`THEMED` in
+`src/passages.js`), removes the sound, lays the recitation and the ayahs on the clip, and sends
+the finished video back to its sender under their clip and to the review room: Approve and post,
+Other ayahs, Reject. Approved videos go to the
 member videos room with the sender named. Member videos never go to the social accounts.
 
 | File | |

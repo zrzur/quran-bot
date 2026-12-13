@@ -142,3 +142,18 @@ test("every command and option of the bot has its description", async () => {
   assert.ok(keys.length > 40);
   for (const key of keys) assert.ok(CMD[key]?.length === 7, `CMD.${key}`);
 });
+
+test("the scene of a clip picks its ayahs: night, water, green, mountains", async () => {
+  const { themeOf, measure } = await import("../src/scene.js");
+  const { THEMED } = await import("../src/passages.js");
+  const frame = (top, bottom) => {
+    const raw = Buffer.alloc(32 * 56 * 3);
+    for (let p = 0; p < 32 * 56; p++) raw.set(Math.floor(p / 32) < 28 ? top : bottom, p * 3);
+    return raw;
+  };
+  assert.equal(themeOf(measure(frame([10, 12, 20], [5, 5, 8]))), "night");
+  assert.equal(themeOf(measure(frame([150, 190, 230], [20, 80, 160]))), "water");
+  assert.equal(themeOf(measure(frame([160, 200, 235], [40, 120, 40]))), "green");
+  assert.equal(themeOf(measure(frame([140, 180, 220], [140, 100, 70]))), "mountains");
+  for (const list of Object.values(THEMED)) assert.ok(list.length >= 4);
+});

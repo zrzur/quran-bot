@@ -58,3 +58,18 @@ export const PASSAGES = [
 
 /** A passage's id, for the history: "94:1-8" */
 export const passageId = ([s, a, b]) => (a === b ? `${s}:${a}` : `${s}:${a}-${b}`);
+
+/**
+ * Passages for what a clip shows (Maher, 2026-12-13: ayahs that fit the video). The scene is
+ * read from the clip's light and colours (src/scene.js), so these are broad: night, water,
+ * sky, green land, mountains and earth, clouds and wind, morning light.
+ */
+export const THEMED = {
+  night: [[6, 96, 97], [36, 37, 40], [86, 1, 3], [81, 17, 18], [25, 61, 62], [3, 190, 191]],
+  water: [[55, 19, 22], [25, 53, 53], [16, 14, 14], [21, 30, 30], [45, 12, 12], [18, 109, 109]],
+  sky: [[67, 3, 4], [50, 6, 6], [2, 164, 164], [51, 47, 48], [79, 27, 30], [3, 190, 191]],
+  green: [[22, 63, 63], [50, 9, 11], [30, 50, 50], [39, 21, 21], [16, 10, 11], [6, 99, 99]],
+  mountains: [[88, 17, 20], [27, 88, 88], [78, 6, 7], [59, 21, 21], [35, 27, 28], [13, 3, 3]],
+  clouds: [[30, 48, 48], [13, 12, 13], [24, 43, 43], [7, 57, 57], [35, 9, 9]],
+  light: [[93, 1, 5], [91, 1, 4], [89, 1, 4], [24, 35, 35]],
+};
