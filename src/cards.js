@@ -134,6 +134,76 @@ function row(text, font, color, lead, { width = TEXT_WIDTH, cjk = false, max = 9
 }
 const heightOf = (rows) => rows.reduce((h, r) => h + r.gap + r.lines.length * r.lead, 0);
 
+// ---- video layers (9:16) ------------------------------------------------------------------------
+// TikTok, Reels and Shorts put their buttons on the right and the caption at the bottom: the text
+// stays in the upper middle, inside the safe area.
+export const VIDEO_WIDTH = 1080;
+export const VIDEO_HEIGHT = 1920;
+const SAFE_TOP = 260;
+const SAFE_BOTTOM = 1180;
+
+/** The fixed layer: dark at the top behind the text, clear over the landscape, a little at the foot */
+export function renderVideoShade() {
+  const canvas = createCanvas(VIDEO_WIDTH, VIDEO_HEIGHT);
+  const g = canvas.getContext("2d");
+  const shade = g.createLinearGradient(0, 0, 0, 1500);
+  shade.addColorStop(0, "rgba(6,14,12,0.62)");
+  shade.addColorStop(0.6, "rgba(6,14,12,0.45)");
+  shade.addColorStop(1, "rgba(6,14,12,0)");
+  g.fillStyle = shade;
+  g.fillRect(0, 0, VIDEO_WIDTH, 1500);
+  const low = g.createLinearGradient(0, VIDEO_HEIGHT - 500, 0, VIDEO_HEIGHT);
+  low.addColorStop(0, "rgba(6,14,12,0)");
+  low.addColorStop(1, "rgba(6,14,12,0.45)");
+  g.fillStyle = low;
+  g.fillRect(0, VIDEO_HEIGHT - 500, VIDEO_WIDTH, 500);
+  return canvas.toBuffer("image/png");
+}
+
+/**
+ * One ayah's text, transparent, for the time it is recited.
+ * @param top  a small line above the ayah (the channel's name), or none
+ */
+export function renderVideoText({ lang = "en", main, quran = true, sub = null, ref = null, top = null }) {
+  const width = 860;
+  const cjk = lang === "zh-Hans";
+  let rows;
+  for (let size = 100; size >= 44; size -= 4) {
+    rows = [
+      row(quran ? String(main).trim() : tidy(main), `${size}px "${quran ? "Amiri Quran" : "Amiri Bold"}"`, IVORY, Math.round(size * (quran ? 1.95 : 1.62)), { width }),
+      row(tidy(sub ?? ""), uiFont(lang, size > 60 ? 42 : 36), SOFT, size > 60 ? 62 : 54, { width: width - 20, cjk, max: 7, gap: 26 }),
+      row(ref ? `[ ${ref} ]` : null, uiFont(ref && isArabic(ref) ? "ar" : lang, 40), GOLD, 66, { gap: 22 }),
+    ].filter(Boolean);
+    if (heightOf(rows) <= SAFE_BOTTOM - SAFE_TOP) break;
+  }
+  const canvas = createCanvas(VIDEO_WIDTH, VIDEO_HEIGHT);
+  const g = canvas.getContext("2d");
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.shadowColor = "rgba(0,0,0,0.6)";
+  g.shadowBlur = 16;
+  if (top) {
+    g.font = uiFont(isArabic(top) ? "ar" : lang, 34);
+    g.fillStyle = SOFT;
+    g.direction = isArabic(top) ? "rtl" : "ltr";
+    g.fillText(top, VIDEO_WIDTH / 2, 170);
+  }
+  const h = heightOf(rows);
+  // centred in the safe area, a little above its middle
+  let y = Math.max(SAFE_TOP, SAFE_TOP + (SAFE_BOTTOM - SAFE_TOP - h) * 0.42);
+  for (const r of rows) {
+    y += r.gap;
+    g.font = r.font;
+    g.fillStyle = r.color;
+    g.direction = r.rtl ? "rtl" : "ltr";
+    for (const line of r.lines) {
+      g.fillText(line, VIDEO_WIDTH / 2, y + r.lead / 2);
+      y += r.lead;
+    }
+  }
+  return canvas.toBuffer("image/png");
+}
+
 /** The photo, the shade, the rows in the sky and a small line at the foot */
 function compose(name, rows, foot, lang) {
   const canvas = createCanvas(WIDTH, HEIGHT);

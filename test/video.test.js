@@ -1,0 +1,127 @@
+// Quran videos and social publishing (proposal 0039), without FFmpeg or the network
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { loadImage } from "@napi-rs/canvas";
+import { renderVideoText, renderVideoShade, VIDEO_WIDTH, VIDEO_HEIGHT } from "../src/cards.js";
+import { caption, ffmpegArgs, timeline, VIDEO_RECITERS } from "../src/video.js";
+import { bestFile, pickVideo, THEMES } from "../src/footage.js";
+import { Instagram, TikTok, YouTube, platforms, publishEverywhere } from "../src/social.js";
+
+test("video layers: 9:16, transparent, every language", async () => {
+  const shade = await loadImage(renderVideoShade());
+  assert.deepEqual([shade.width, shade.height], [VIDEO_WIDTH, VIDEO_HEIGHT]);
+  for (const lang of ["ar", "en", "de", "fr", "es", "ru", "zh-Hans"]) {
+    const png = renderVideoText({ lang, main: "أَلَمۡ نَشۡرَحۡ لَكَ صَدۡرَكَ ﴿١﴾", sub: lang === "ar" ? null : "meaning", ref: "Ash-Sharh 94:1", top: "Zrzur · Quran" });
+    assert.equal(png.subarray(1, 4).toString(), "PNG", lang);
+  }
+  // a very long ayah gets smaller, never fails
+  assert.ok(renderVideoText({ main: "ٱللَّهُ ".repeat(300), sub: "x ".repeat(400) }).length > 1000);
+});
+
+test("video timing and the FFmpeg command", () => {
+  const times = timeline([3.5, 4, 2.25]);
+  assert.deepEqual(times.map((t) => [t.start, t.end]), [[0.6, 4.1], [4.1, 8.1], [8.1, 10.35]]);
+  const args = ffmpegArgs({
+    background: "bg.mp4", still: false, shade: "s.png", texts: ["t1.png", "t2.png", "t3.png"], audios: ["a1.mp3", "a2.mp3", "a3.mp3"], times, total: 11.75, out: "o.mp4",
+  });
+  const graph = args[args.indexOf("-filter_complex") + 1];
+  // the footage loops and its own sound is never used
+  assert.ok(args.includes("-stream_loop"));
+  assert.ok(!graph.includes("[0:a]"));
+  assert.ok(graph.includes("[5:a][6:a][7:a]concat=n=3"));
+  assert.ok(graph.includes("between(t,4.100,8.100)"), "each ayah shows while it is recited");
+  assert.ok(graph.includes("zoompan"), "the camera moves in");
+  assert.deepEqual(args.slice(args.indexOf("-map"), args.indexOf("-map") + 4), ["-map", "[vout]", "-map", "[aout]"]);
+  const still = ffmpegArgs({ background: "p.jpg", still: true, shade: "s.png", texts: ["t.png"], audios: ["a.mp3"], times: timeline([2]), total: 4, out: "o.mp4" });
+  assert.ok(still.includes("-loop") && !still.includes("-stream_loop"));
+  assert.ok(Object.keys(VIDEO_RECITERS).every((k) => k.startsWith("ar.")));
+});
+
+test("captions and footage choice", () => {
+  const quran = {
+    text: () => "أَلَمۡ نَشۡرَحۡ لَكَ صَدۡرَكَ",
+    translation: (lang) => (lang === "ar" ? null : { text: "Did We not expand for you your breast?" }),
+  };
+  const en = caption(quran, 94, 1, 8, "ar.alafasy", "en");
+  assert.match(en, /94:1-8/);
+  assert.match(en, /مشاري العفاسي/);
+  assert.match(en, /#Quran/);
+  assert.ok(!caption(quran, 94, 1, 1, "ar.alafasy", "ar").includes("Did We"));
+  const file = (width, height) => ({ file_type: "video/mp4", width, height, link: `https://x/${width}` });
+  assert.equal(bestFile({ video_files: [file(2160, 3840), file(1080, 1920), file(540, 960)] }).width, 1080);
+  const videos = [
+    { id: 1, duration: 5, url: "https://www.pexels.com/video/fog-1/", video_files: [file(1080, 1920)] },
+    { id: 2, duration: 20, url: "https://www.pexels.com/video/woman-walking-in-forest-2/", video_files: [file(1080, 1920)] },
+    { id: 3, duration: 20, url: "https://www.pexels.com/video/misty-mountains-3/", video_files: [file(1080, 1920)] },
+  ];
+  assert.equal(pickVideo(videos).id, 3, "long enough, no people");
+  assert.equal(pickVideo(videos, { avoid: new Set([3]) }), null);
+  assert.ok(THEMES.length >= 10);
+});
+
+/** A fake network: answers in order, records the requests */
+function fakeFetch(answers) {
+  const calls = [];
+  const fn = async (url, init = {}) => {
+    calls.push({ url: String(url), init });
+    const a = answers.shift();
+    if (!a) throw new Error(`unexpected request ${url}`);
+    return new Response(a.body === undefined ? "" : JSON.stringify(a.body), { status: a.status ?? 200, headers: a.headers ?? {} });
+  };
+  fn.calls = calls;
+  return fn;
+}
+
+test("publishing: YouTube, TikTok and Instagram requests", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "qb-social-"));
+  const file = join(dir, "v.mp4");
+  writeFileSync(file, Buffer.alloc(1234, 1));
+  try {
+    assert.deepEqual(platforms({}), [], "nothing is on without keys");
+
+    const yt = fakeFetch([
+      { body: { access_token: "A" } },
+      { body: {}, headers: { location: "https://upload.example/session" } },
+      { body: { id: "vid1" } },
+    ]);
+    const y = new YouTube({ clientId: "c", clientSecret: "s", refreshToken: "r", fetchImpl: yt });
+    assert.deepEqual(await y.publish({ file, title: "Ash-Sharh #Shorts", description: "d" }), { id: "vid1", url: "https://youtube.com/shorts/vid1" });
+    assert.equal(JSON.parse(yt.calls[1].init.body).status.privacyStatus, "private");
+    assert.equal(yt.calls[2].init.method, "PUT");
+
+    let saved = "r0";
+    const tt = fakeFetch([
+      { body: { access_token: "T", refresh_token: "r1" } },
+      { body: { data: { privacy_level_options: ["SELF_ONLY"] }, error: { code: "ok" } } },
+      { body: { data: { publish_id: "p1", upload_url: "https://up.tiktok/x" }, error: { code: "ok" } } },
+      { body: {} },
+      { body: { data: { status: "PUBLISH_COMPLETE" }, error: { code: "ok" } } },
+    ]);
+    const t = new TikTok({ clientKey: "k", clientSecret: "s", refreshToken: "r", privacy: "PUBLIC_TO_EVERYONE", tokens: { get: () => saved, set: (v) => (saved = v) }, fetchImpl: tt, pollMs: 0 });
+    assert.deepEqual(await t.publish({ file, caption: "c" }), { id: "p1", privacy: "SELF_ONLY" }, "an unaudited app posts privately");
+    assert.equal(saved, "r1", "the new refresh token is kept");
+    assert.equal(tt.calls[3].init.headers["Content-Range"], "bytes 0-1233/1234");
+
+    const ig = fakeFetch([
+      { body: { id: "c1", uri: "https://rupload.facebook.com/x" } },
+      { body: { success: true } },
+      { body: { status_code: "FINISHED" } },
+      { body: { id: "m1" } },
+    ]);
+    const i = new Instagram({ userId: "u", token: "tok", fetchImpl: ig, pollMs: 0 });
+    assert.deepEqual(await i.publish({ file, caption: "c" }), { id: "m1" });
+    assert.match(ig.calls[1].url, /rupload\.facebook\.com\/ig-api-upload\/v21\.0\/c1/);
+    assert.equal(ig.calls[1].init.headers.file_size, "1234");
+
+    // one platform failing does not stop the others
+    const bad = { name: "tiktok", publish: async () => { throw new Error("down"); } };
+    const good = { name: "instagram", publish: async () => ({ id: "m2" }) };
+    const results = await publishEverywhere([bad, good], { file, caption: "c", title: "t" });
+    assert.deepEqual(results.map((r) => r.ok), [false, true]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

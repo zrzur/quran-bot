@@ -130,6 +130,32 @@ Without Docker: Node.js 22.13 or newer and FFmpeg on the `PATH`, then `npm ci &&
 Everything else is chosen in the server with `/quran` and `/setup` and kept in
 `quran-bot.sqlite` in the data folder.
 
+## Quran videos for social media
+
+The bot can make short Quran videos for TikTok, Instagram Reels and YouTube Shorts: nature footage
+(or one of its photos), the camera pushing in slowly, the footage's own sound dropped and a
+recitation in its place, each ayah written on the video while it is recited (the Uthmani text,
+the meaning under it, the reference). 1080x1920, 30 fps, under a minute.
+
+    node src/video-cli.js --surah 94 --from 1 --to 8 --bg assets/photos/sea.jpg --lang en --out out.mp4
+
+`--bg` takes a video or an image, `--reciter` one of `ar.alafasy`, `ar.husarymujawwad`,
+`ar.minshawimujawwad`, `ar.abdulbasitmurattal`, `ar.mahermuaiqly`, `--top` a small line at the
+top. The caption for the post is written next to the video (`out.txt`). In Docker:
+`docker run --rm -v quran-data:/data -v "$PWD/out:/out" zrzur-quran-bot node src/video-cli.js ... --out /out/x.mp4`.
+
+**Footage.** With `PEXELS_API_KEY` (free, pexels.com/api) the bot takes calm nature clips from
+Pexels (licence: free use and editing, on social media too); without it, its photos.
+
+**Publishing** (`src/social.js`), each platform on only when its keys are set. The accounts and
+the developer apps are made by a person; the keys go into `.env`, never into a chat or the repo.
+
+| Platform | Keys | Note |
+|---|---|---|
+| YouTube Shorts | `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET`, `YOUTUBE_REFRESH_TOKEN`, `YOUTUBE_PRIVACY` | private until the Google app is verified |
+| TikTok | `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET`, `TIKTOK_REFRESH_TOKEN`, `TIKTOK_PRIVACY` | private (`SELF_ONLY`) until TikTok audits the app |
+| Instagram Reels | `INSTAGRAM_USER_ID`, `INSTAGRAM_TOKEN` | a professional account linked to a Facebook page |
+
 ## Sources
 
 Read from these services; nothing of them is shipped with the bot except the Amiri and Noto Sans fonts (SIL Open Font License, `assets/fonts/OFL.txt`, `OFL-NotoSans.txt`). Texts are downloaded once
@@ -157,6 +183,9 @@ mp3quran.net MP3 ──► FFmpeg (48 kHz mono PCM) ──► @livekit/rtc-node 
 | File | |
 |---|---|
 | `src/index.js` | commands, buttons and start-up |
+| `src/video.js`, `src/video-cli.js` | Quran videos (FFmpeg) |
+| `src/footage.js` | nature footage from Pexels |
+| `src/social.js` | publishing on YouTube, TikTok and Instagram |
 | `src/cards.js` | image posts (@napi-rs/canvas; Amiri and Noto Sans in `assets/fonts`, SIL OFL; photos in `assets/photos`) |
 | `src/azkar-titles.js`, `src/names-meanings.js` | chapter titles and name meanings in six languages |
 | `src/panel.js` | the live panel: its view, posting, pinning and updating |
