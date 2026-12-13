@@ -34,6 +34,7 @@ export function videoConfig(env = process.env) {
     lang: env.VIDEO_LANG ?? "ar",
     reciters: reciters.length ? reciters : Object.keys(VIDEO_RECITERS),
     brand: env.VIDEO_BRAND === "none" ? null : (env.VIDEO_BRAND ?? "zrzur.com"),
+    style: env.VIDEO_STYLE === "day" ? "day" : "night",
   };
 }
 
@@ -144,9 +145,9 @@ export class DailyVideos {
     let reciter = this.config.reciters[state.reciter % this.config.reciters.length];
     state.pos += 1;
     state.reciter += 1;
-    // every other video in the night style: rain or snow at night, a few small words at a time
-    const style = (state.made ?? 0) % 2 === 1 ? "night" : "day";
-    state.made = (state.made ?? 0) + 1;
+    // the night style for every video (Maher, 2026-12-13: "always like this"): rain or snow at
+    // night, a few small words at a time; VIDEO_STYLE=day brings the old look back
+    const style = this.config.style ?? "night";
     this.save(state);
 
     const themes = style === "night" ? NIGHT_THEMES : THEMES;
