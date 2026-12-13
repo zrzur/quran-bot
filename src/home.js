@@ -181,6 +181,8 @@ export async function buildHome({
         }
       }
     }
+    // the shared recitation room gets a name in each language
+    if (home.shared.voice) await step("voice name", () => client.channels.edit(home.shared.voice, { name: both("homeVoiceShort", langs) }));
     home.split = true;
     made += 1;
   }
