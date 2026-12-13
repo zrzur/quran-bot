@@ -1,9 +1,11 @@
 // What the bot shows: embeds and buttons for each feature, built from the data modules.
 // State that a button needs is kept in its custom id (e.g. "ayah:go:2:255:t"), so buttons
 // keep working after the bot restarts.
+import { azkarTitle } from "./azkar-titles.js";
+import { nameMeaning } from "./names-meanings.js";
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder } from "@zrzur/sdk/bot";
 import { pageImage } from "./quran.js";
-import { ADHAN, PRAYERS, PrayerTimes, hijri } from "./prayer.js";
+import { methodName, ADHAN, PRAYERS, PrayerTimes, hijri } from "./prayer.js";
 import { surahName, t } from "./i18n.js";
 
 export const COLOR = "#2E7D5B";
@@ -132,38 +134,48 @@ export function mushafView(quran, page, lang) {
 // ---- azkar -----------------------------------------------------------------------------------
 
 /** One dhikr of a chapter with paging */
-export function azkarView(chapter, items, k, lang) {
+/** What an image card of a dhikr shows: Arabic only (see cards.js) */
+const dhikrCard = (chapter, z, lang) => ({
+  text: z.ar,
+  title: lang === "ar" ? chapter.ar : null,
+  badge: z.repeat > 1 ? `×${z.repeat}` : null,
+});
+
+/** With `card`, the Arabic text goes on an image (the caller uploads view.card) */
+export function azkarView(chapter, items, k, lang, card = false) {
   k = Math.min(Math.max(k, 0), items.length - 1);
   const z = items[k];
-  const title = lang === "ar" ? chapter.ar : chapter.en;
-  const lines = [z.ar];
-  if (lang !== "ar" && z.en) lines.push("", `*${t("englishTranslation", lang)}:* ${z.en}`);
-  const embed = new EmbedBuilder()
-    .setTitle(clip(title, 250))
-    .setDescription(clip(lines.join("\n"), 4000))
+  const title = azkarTitle(chapter, lang);
+  const lines = card ? [] : [z.ar];
+  // the meaning in English only for English: hisnmuslim.com has no other translation
+  if (lang === "en" && z.en) lines.push(...(lines.length ? [""] : []), z.en);
+  const embed = new EmbedBuilder().setTitle(clip(title, 250));
+  if (lines.length) embed.setDescription(clip(lines.join("\n"), 4000));
+  embed
     .setColor(COLOR)
-    .setFooter({ text: [t("repeat", lang, { n: z.repeat }), `${k + 1}/${items.length}`, t("source", lang)].join(" · ") });
+    .setFooter({ text: [(z.repeat > 1 ? t("repeat", lang, { n: z.repeat }) : t("repeatOnce", lang)), `${k + 1}/${items.length}`, t("source", lang)].join(" · ") });
   const buttons = [
     btn(`azkar:prev:${chapter.id}:${k - 1}`, t("prev", lang), ButtonStyle.Secondary, k <= 0),
     btn(`azkar:next:${chapter.id}:${k + 1}`, t("next", lang), ButtonStyle.Primary, k >= items.length - 1),
   ];
   if (z.audio) buttons.push(link(z.audio, t("listenBtn", lang)));
-  return { embeds: [embed], components: [row(...buttons)] };
+  return { embeds: [embed], components: [row(...buttons)], card: card ? dhikrCard(chapter, z, lang) : null };
 }
 
 /** A single dhikr or dua for an automatic post */
-export function dhikrPost(chapter, z, lang, kind = "dhikrTitle") {
-  const lines = [z.ar];
-  if (lang !== "ar" && z.en) lines.push("", `*${t("englishTranslation", lang)}:* ${z.en}`);
+export function dhikrPost(chapter, z, lang, kind = "dhikrTitle", card = false) {
+  const lines = card ? [] : [z.ar];
+  if (lang === "en" && z.en) lines.push(...(lines.length ? [""] : []), z.en);
   const embed = new EmbedBuilder()
-    .setAuthor({ name: clip(lang === "ar" ? chapter.ar : chapter.en, 250) })
-    .setTitle(t(kind, lang))
-    .setDescription(clip(lines.join("\n"), 4000))
+    .setAuthor({ name: clip(azkarTitle(chapter, lang), 250) })
+    .setTitle(t(kind, lang));
+  if (lines.length) embed.setDescription(clip(lines.join("\n"), 4000));
+  embed
     .setColor(COLOR)
-    .setFooter({ text: [t("repeat", lang, { n: z.repeat }), t("source", lang)].join(" · ") });
+    .setFooter({ text: [(z.repeat > 1 ? t("repeat", lang, { n: z.repeat }) : t("repeatOnce", lang)), t("source", lang)].join(" · ") });
   const components = [];
   if (z.audio) components.push(row(link(z.audio, t("listenBtn", lang))));
-  return { embeds: [embed], components };
+  return { embeds: [embed], components, card: card ? dhikrCard(chapter, z, lang) : null };
 }
 
 /** Morning or evening azkar: the first ones and a button for the rest */
@@ -174,7 +186,7 @@ export function morningEveningPost(chapter, items, lang, evening) {
     .setFooter({ text: t("source", lang) });
   let text = "";
   for (const z of items) {
-    const line = `${z.ar}\n*${t("repeat", lang, { n: z.repeat })}*\n\n`;
+    const line = `${z.ar}\n*${(z.repeat > 1 ? t("repeat", lang, { n: z.repeat }) : t("repeatOnce", lang))}*\n\n`;
     if (text.length + line.length > 3500) break;
     text += line;
   }
@@ -187,14 +199,16 @@ export function morningEveningPost(chapter, items, lang, evening) {
 
 // ---- duas from the Quran ------------------------------------------------------------------------
 
-export function duasView(quran, k, lang) {
+export function duasView(quran, k, lang, card = false) {
   const duas = quran.quranicDuas();
   k = Math.min(Math.max(k, 0), duas.length - 1);
   const { surah, ayah } = duas[k];
-  const tr = quran.translation(lang, surah, ayah);
-  const embed = new EmbedBuilder()
-    .setTitle(t("duasTitle", lang))
-    .setDescription(clip(`**${quran.text(surah, ayah)}**${tr ? `\n\n${tr.text}` : ""}`, 4000))
+  // the meaning in the server's language; none for Arabic, where the ayah is its own text
+  const tr = lang === "ar" ? null : quran.translation(lang, surah, ayah);
+  const text = [card ? null : `**${quran.text(surah, ayah)}**`, tr?.text].filter(Boolean).join("\n\n");
+  const embed = new EmbedBuilder().setTitle(t("duasTitle", lang));
+  if (text) embed.setDescription(clip(text, 4000));
+  embed
     .setColor(COLOR)
     .setFooter({ text: `${ref(surah, ayah, lang)} · ${k + 1}/${duas.length}` });
   return {
@@ -206,6 +220,14 @@ export function duasView(quran, k, lang) {
         link(quran.ayahAudio(surah, ayah), t("listenBtn", lang)),
       ),
     ],
+    card: card
+      ? {
+          text: quran.text(surah, ayah),
+          title: lang === "ar" ? t("duasTitle", lang) : null,
+          note: lang === "ar" ? `${surahName(surah, "ar")} · ${ayah.toLocaleString("ar-EG")}` : null,
+          quran: true,
+        }
+      : null,
   };
 }
 
@@ -245,7 +267,7 @@ export function prayerView(result, lang) {
       ].join("\n"),
     )
     .setColor(COLOR)
-    .setFooter({ text: clip(t("methodLine", lang, { method: result.method, zone: result.timezone }), 1000) });
+    .setFooter({ text: clip(t("methodLine", lang, { method: methodName(result.methodId, lang) ?? result.method, zone: result.timezone }), 1000) });
   return { embeds: [embed] };
 }
 
@@ -268,7 +290,13 @@ export function namesView(names, page, lang) {
   page = Math.min(Math.max(page, 1), pages);
   const slice = names.slice((page - 1) * NAMES_PAGE, page * NAMES_PAGE);
   const text = slice
-    .map((n) => (lang === "ar" ? `**${n.number}.** ${n.name}` : `**${n.number}. ${n.name}** · ${n.transliteration} · *${n.meaning}*`))
+    .map((n) => {
+      if (lang === "ar") return `**${n.number}.** ${n.name}`;
+      // the Latin spelling helps readers of Latin script; Russian and Chinese get the meaning only
+      const latin = ["en", "de", "fr", "es"].includes(lang);
+      // the reader's script first, so the line runs in their direction; the Arabic name last
+      return `**${n.number}.** ${latin ? `${n.transliteration} · ` : ""}*${nameMeaning(n.number, lang) ?? n.meaning}* · ${n.name}`;
+    })
     .join("\n");
   const embed = new EmbedBuilder()
     .setTitle(t("namesTitle", lang))

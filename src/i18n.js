@@ -1,6 +1,6 @@
 // Every text a person sees, in the seven Zrzur languages.
 // Each entry: [en, ar, de, fr, es, ru, zh-Hans]. {name} parts are filled in by t().
-import { SURAHS } from "./surahs.js";
+import { SURAHS, localSurahName } from "./surahs.js";
 import { RECITERS, reciterLabel } from "./reciters.js";
 
 export const LANGS = ["en", "ar", "de", "fr", "es", "ru", "zh-Hans"];
@@ -61,6 +61,7 @@ const M = {
   // ---- azkar and duas ---------------------------------------------------------------------
   azkarTitle: ["{chapter}", "{chapter}", "{chapter}", "{chapter}", "{chapter}", "{chapter}", "{chapter}"],
   repeat: ["Say it {n} times", "التكرار: {n} مرة", "{n}-mal sagen", "À dire {n} fois", "Decirlo {n} veces", "Повторить {n} раз", "念 {n} 遍"],
+  repeatOnce: ["Say it once", "مرة واحدة", "Einmal sagen", "À dire une fois", "Decirlo una vez", "Произнести один раз", "念 1 遍"],
   source: ["From Hisn al-Muslim", "من كتاب حصن المسلم", "Aus Hisn al-Muslim", "Tiré de Hisn al-Muslim", "De Hisn al-Muslim", "Из «Хисн аль-Муслим»", "出自《穆斯林堡垒》"],
   unknownChapter: ["Pick a chapter from the list.", "اختر باباً من القائمة.", "Wähle ein Kapitel aus der Liste.", "Choisissez un chapitre dans la liste.", "Elige un capítulo de la lista.", "Выберите главу из списка.", "请从列表中选择章节。"],
   duasTitle: ["Duas from the Quran", "أدعية من القرآن الكريم", "Bittgebete aus dem Koran", "Invocations du Coran", "Súplicas del Corán", "Мольбы из Корана", "古兰经中的祈祷"],
@@ -132,7 +133,7 @@ const M = {
   on: ["on", "مفعّلة", "an", "activé", "activado", "вкл.", "开启"],
   off: ["off", "متوقفة", "aus", "désactivé", "desactivado", "выкл.", "关闭"],
   setupOff: ["{feature}: off.", "{feature}: أُوقفت.", "{feature}: aus.", "{feature} : désactivé.", "{feature}: desactivado.", "{feature}: выключено.", "{feature}：已关闭。"],
-  setupLang: ["Language of the automatic posts: {lang}.", "لغة المنشورات التلقائية: {lang}.", "Sprache der automatischen Beiträge: {lang}.", "Langue des publications automatiques : {lang}.", "Idioma de las publicaciones automáticas: {lang}.", "Язык автоматических публикаций: {lang}.", "自动发布的语言：{lang}。"],
+  setupLang: ["The bot now speaks {lang} in this server: replies, panel, cards and posts.","صار البوت يتكلم {lang} في هذا السيرفر: الردود واللوحة والبطاقات والمنشورات.","Der Bot spricht auf diesem Server jetzt {lang}: Antworten, Panel, Karten und Beiträge.","Le bot parle désormais {lang} sur ce serveur : réponses, panneau, cartes et publications.","El bot ahora habla {lang} en este servidor: respuestas, panel, tarjetas y publicaciones.","Теперь бот говорит на этом сервере на языке: {lang} — ответы, панель, карточки и публикации.","机器人在本服务器现在使用{lang}：回复、面板、卡片和帖子。"],
   setupTitle: ["Quran bot settings", "إعدادات بوت القرآن", "Einstellungen des Koran-Bots", "Réglages du bot Coran", "Ajustes del bot del Corán", "Настройки бота Корана", "古兰经机器人设置"],
   notSet: ["not set", "غير مفعّل", "nicht eingerichtet", "non configuré", "sin configurar", "не настроено", "未设置"],
   langName: ["English", "العربية", "Deutsch", "Français", "Español", "Русский", "简体中文"],
@@ -240,7 +241,7 @@ export const CMD = {
   setAdhan: ["Adhan notices for a city in a channel", "تنبيهات الأذان لمدينة في روم", "Gebetsrufe einer Stadt in einem Kanal", "Rappels d'adhan d'une ville dans un salon", "Avisos del adhan de una ciudad en un canal", "Уведомления об азане для города", "在频道发布城市宣礼提醒"],
   setOff: ["Turn an automatic post off", "إيقاف نشر تلقائي", "Einen automatischen Beitrag abschalten", "Désactiver une publication automatique", "Desactivar una publicación automática", "Выключить автопубликацию", "关闭一项自动发布"],
   setShow: ["Show the settings of this server", "عرض إعدادات هذا السيرفر", "Einstellungen dieses Servers zeigen", "Afficher les réglages du serveur", "Mostrar los ajustes del servidor", "Показать настройки сервера", "显示本服务器的设置"],
-  setLanguage: ["Language of the automatic posts", "لغة المنشورات التلقائية", "Sprache der automatischen Beiträge", "Langue des publications automatiques", "Idioma de las publicaciones automáticas", "Язык автопубликаций", "自动发布的语言"],
+  setLanguage: ["The bot's language in this server","لغة البوت في هذا السيرفر","Sprache des Bots auf diesem Server","Langue du bot sur ce serveur","Idioma del bot en este servidor","Язык бота на этом сервере","机器人在本服务器的语言"],
   channelText: ["Text channel", "الروم الكتابي", "Textkanal", "Salon textuel", "Canal de texto", "Текстовый канал", "文字频道"],
   every: ["How often", "كل كم", "Wie oft", "À quelle fréquence", "Con qué frecuencia", "Как часто", "频率"],
   role: ["Role to mention (optional)", "رتبة للتنبيه (اختياري)", "Rolle zum Erwähnen (optional)", "Rôle à mentionner (facultatif)", "Rol a mencionar (opcional)", "Роль для упоминания (необязательно)", "要提及的身份组（可选）"],
@@ -274,8 +275,7 @@ export function pickLang(locale) {
 }
 
 export function surahName(n, lang) {
-  const [ar, latin] = SURAHS[n - 1];
-  return lang === "ar" ? ar : latin;
+  return localSurahName(n, lang);
 }
 
 export function reciterName(id, lang) {

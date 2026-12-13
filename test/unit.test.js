@@ -13,6 +13,11 @@ import { PrayerTimes, localParts, minutes } from "../src/prayer.js";
 import { normalizeState } from "../src/station.js";
 import { makeQuestion } from "../src/quiz.js";
 import { panelView, findSurah } from "../src/panel.js";
+import { renderCard, wrap } from "../src/cards.js";
+import { azkarTitle, AZKAR_TITLES } from "../src/azkar-titles.js";
+import { NAME_MEANINGS, nameMeaning } from "../src/names-meanings.js";
+import { METHODS, methodName } from "../src/prayer.js";
+import { azkarView, duasView } from "../src/views.js";
 import { ayahView, mushafView, searchView, remember, tasbihView, helpView } from "../src/views.js";
 
 test("volume scales and clips", () => {
@@ -198,8 +203,45 @@ test("live panel: surah lookup and the panel in every language", async () => {
     // after the last surah the panel says the first comes next, as the khatma loops
     const ar = JSON.stringify(panelView({ station: playing, quran, lang: "ar", serverId: "S", appUrl: "https://a" }));
     assert.ok(ar.includes(surahName(1, "ar")));
-    assert.ok(ar.includes("<t:"));
+    assert.ok(!ar.includes("<t:"), "no time formatted by the reader's app");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("one language at a time: azkar, names, methods", () => {
+  const chapter = { id: 28, ar: "أذكار النوم", en: "What to say before sleeping" };
+  const items = [{ ar: "بِاسْمِكَ رَبِّي وَضَعْتُ جَنْبِي", en: "In Your name my Lord, I lie down", repeat: 1, audio: "https://x/a.mp3" }];
+  assert.equal(Object.keys(AZKAR_TITLES).length, 132);
+  for (const row of Object.values(AZKAR_TITLES)) assert.equal(row.length, 6);
+  for (let n = 1; n <= 99; n++) assert.equal(NAME_MEANINGS[n]?.length, 6, `name ${n}`);
+  for (const m of METHODS) assert.equal(m.names.length, 7);
+  for (const lang of LANGS) {
+    const text = JSON.stringify(azkarView(chapter, items, 0, lang));
+    // the English meaning only for English, the English title never outside English
+    assert.equal(text.includes(items[0].en), lang === "en", lang);
+    if (lang !== "en") assert.ok(!text.includes(chapter.en), lang);
+    assert.ok(text.includes(azkarTitle(chapter, lang)), lang);
+    assert.ok(methodName(4, lang));
+    if (lang !== "ar") assert.ok(nameMeaning(1, lang));
+  }
+  assert.equal(azkarTitle(chapter, "de"), "Was man vor dem Schlafen sagt");
+  assert.equal(nameMeaning(1, "ar"), null);
+  // with a card the Arabic moves to the image and the embed keeps the rest
+  const withCard = azkarView(chapter, items, 0, "ar", true);
+  assert.ok(withCard.card.text && withCard.card.title === "أذكار النوم");
+  assert.ok(!JSON.stringify(withCard.embeds).includes(items[0].ar));
+  assert.equal(azkarView(chapter, items, 0, "de", true).card.title, null);
+});
+
+test("image cards draw Arabic text", () => {
+  const png = renderCard({ text: "سُبْحَانَ اللَّهِ وَبِحَمْدِهِ ((قول)) ثلاث مرات", title: "أذكار", badge: "×100" });
+  assert.equal(png.subarray(1, 4).toString(), "PNG");
+  assert.ok(png.length > 10000);
+  const long = renderCard({ text: "ذِكْرٌ ".repeat(600), quran: false });
+  assert.equal(long.subarray(1, 4).toString(), "PNG");
+  // a Quran pause mark stays with the word before it
+  const g = { measureText: (s) => ({ width: s.length * 10 }) };
+  const lines = wrap(g, "رَبَّنَا لَا تُزِغْ قُلُوبَنَا ۚ وَهَبْ لَنَا", 130);
+  assert.ok(lines.every((line) => !/^[\u06D6-\u06ED]/.test(line)), JSON.stringify(lines));
 });

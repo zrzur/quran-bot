@@ -14,7 +14,8 @@ const AZKAR_AFTER = 15;
 const GRACE = 10;
 
 export class Scheduler {
-  constructor({ client, store, quran, azkar, prayer, log = console }) {
+  constructor({ client, store, quran, azkar, prayer, log = console, withCard = async (build) => build(false) }) {
+    this.withCard = withCard;
     Object.assign(this, { client, store, quran, azkar, prayer, log });
     this.timer = null;
     this.busy = false;
@@ -77,7 +78,7 @@ export class Scheduler {
     }
     const picked = await this.azkar.random(feature === "duas" ? AUTO_DUAS : AUTO_AZKAR);
     if (!picked) return null;
-    return dhikrPost(picked.chapter, picked.item, lang, feature === "duas" ? "duaTitle" : "dhikrTitle");
+    return this.withCard((card) => dhikrPost(picked.chapter, picked.item, lang, feature === "duas" ? "duaTitle" : "dhikrTitle", card));
   }
 
   async #adhan(server, cfg, now) {

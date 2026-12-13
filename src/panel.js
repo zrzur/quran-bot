@@ -32,7 +32,6 @@ export function panelView({ station, quran, lang, everyone, serverId, appUrl }) 
         ayahs: surah.ayahs, place: t(surah.revelationType, lang), juz: quran.info(s.surah, 1).juz, n: s.surah,
       }));
     }
-    if (station.since) lines.push(t("panelSince", lang, { time: `<t:${Math.floor(station.since / 1000)}:R>` }));
     embed.setDescription(lines.join("\n"));
   }
 

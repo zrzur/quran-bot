@@ -1,6 +1,7 @@
 // Azkar and duas of Hisn al-Muslim (hisnmuslim.com API), Arabic with an English translation.
 // The list of 132 chapters is read once; each chapter is read when first asked for, then
 // kept on disk.
+import { AZKAR_TITLES, azkarTitle } from "./azkar-titles.js";
 import { mkdir, readFile, writeFile, rename } from "node:fs/promises";
 import { join } from "node:path";
 
@@ -62,9 +63,9 @@ export class Azkar {
   find(query, lang = "ar", limit = 25) {
     const q = String(query ?? "").trim().toLocaleLowerCase();
     const list = q
-      ? this.chapters.filter((c) => c.ar.includes(q) || c.en.toLocaleLowerCase().includes(q) || String(c.id) === q)
+      ? this.chapters.filter((c) => String(c.id) === q || [c.ar, c.en, ...(AZKAR_TITLES[c.id] ?? [])].some((x) => x.toLocaleLowerCase().includes(q)))
       : this.chapters;
-    return list.slice(0, limit).map((c) => ({ id: c.id, title: lang === "ar" ? c.ar : c.en }));
+    return list.slice(0, limit).map((c) => ({ id: c.id, title: azkarTitle(c, lang) }));
   }
 
   /** The azkar of a chapter */

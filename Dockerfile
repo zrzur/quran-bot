@@ -6,6 +6,7 @@ RUN apt-get update \
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --no-fund --no-audit
+COPY assets ./assets
 COPY src ./src
 RUN mkdir -p /data && chown node:node /data
 USER node

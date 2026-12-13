@@ -3,6 +3,7 @@
 // 245 reciters) and 177 radio stations are loaded at start and kept on disk.
 import { mkdir, readFile, writeFile, rename } from "node:fs/promises";
 import { join } from "node:path";
+import { cleanName, looksLikeName, setSurahNames } from "./surahs.js";
 
 const API = "https://mp3quran.net/api/v3";
 
@@ -45,11 +46,15 @@ export function reciterFor(choice, surah) {
 }
 
 /** Name in a language (Arabic, or the Latin form for the others) */
+/** A name in a language: Arabic, the language's own, else English */
+const nameIn = (r, lang) => (lang === "ar" ? r.ar : r.names?.[lang] || r.latin);
+
 export function reciterLabel(id, lang) {
   const r = RECITERS[id] ?? catalogue.get(id);
   if (!r) return id;
-  const name = lang === "ar" ? r.ar : r.latin;
-  return r.rewaya && !RECITERS[id] ? `${name} · ${lang === "ar" ? r.rewayaAr : r.rewaya}` : name;
+  const name = nameIn(r, lang);
+  if (!r.rewaya || RECITERS[id]) return name;
+  return `${name} · ${lang === "ar" ? r.rewayaAr : r.rewayas?.[lang] || r.rewaya}`;
 }
 
 /** For matching names: "Al-Hussary" and "husary" meet, Arabic without diacritics */
@@ -61,12 +66,14 @@ export function looseName(text) {
     .replace(/ة/g, "ه")
     .replace(/ى/g, "ي")
     .replace(/^(al|el|ash|as|ad|an|ar|az)[- ]/, "")
-    .replace(/[^a-z\u0600-\u06FF]/g, "")
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "") // Latin accents: Fātiha = Fatiha
+    .replace(/[^a-z\u0600-\u06FF\u0400-\u04FF\u4E00-\u9FFF]/g, "") // Latin, Arabic, Cyrillic, Chinese
     .replace(/(.)\1+/g, "$1");
 }
 const matches = (q) => {
   const needle = looseName(q);
-  return (r) => looseName(r.ar).includes(needle) || looseName(r.latin).includes(needle);
+  return (r) => [r.ar, r.latin, ...Object.values(r.names ?? {})].some((name) => looseName(name).includes(needle));
 };
 
 /** Reciters whose name matches, for autocomplete */
@@ -87,12 +94,12 @@ export function radio(id) {
 export function findRadios(query, lang = "ar", limit = 25) {
   const q = String(query ?? "").trim();
   const hits = q ? radios.filter(matches(q)) : radios;
-  return hits.slice(0, limit).map((r) => ({ id: r.id, name: (lang === "ar" ? r.ar : r.latin).slice(0, 100) }));
+  return hits.slice(0, limit).map((r) => ({ id: r.id, name: nameIn(r, lang).slice(0, 100) }));
 }
 
 export function radioLabel(id, lang) {
   const r = radio(id);
-  return r ? (lang === "ar" ? r.ar : r.latin) : id;
+  return r ? nameIn(r, lang) : id;
 }
 
 async function cached(dir, name, url, fetchImpl) {
@@ -112,37 +119,75 @@ async function cached(dir, name, url, fetchImpl) {
 }
 
 /** Load the full catalogue and the radios; the five reciters work without it */
+/** mp3quran.net language codes for ours */
+const MP3QURAN_LANG = { ar: "ar", en: "eng", de: "de", fr: "fr", es: "es", ru: "ru", "zh-Hans": "cn" };
+
 export async function loadCatalogue({ cacheDir, log = console, fetchImpl = fetch }) {
   const dir = join(cacheDir, "mp3quran");
+  const langs = Object.keys(MP3QURAN_LANG);
+  const get = (what, lang) => cached(dir, `${what}-${lang}.json`, `${API}/${what}?language=${MP3QURAN_LANG[lang]}`, fetchImpl);
   try {
-    const [ar, en, radAr, radEn] = await Promise.all([
-      cached(dir, "reciters-ar.json", `${API}/reciters?language=ar`, fetchImpl),
-      cached(dir, "reciters-en.json", `${API}/reciters?language=eng`, fetchImpl),
-      cached(dir, "radios-ar.json", `${API}/radios?language=ar`, fetchImpl),
-      cached(dir, "radios-en.json", `${API}/radios?language=eng`, fetchImpl),
-    ]);
-    const english = new Map(en.reciters.map((r) => [r.id, r]));
+    const data = {};
+    await Promise.all(langs.flatMap((lang) => ["reciters", "radios", "suwar"].map(async (what) => {
+      data[`${what}:${lang}`] = await get(what, lang).catch((error) => {
+        if (lang === "ar") throw error; // Arabic is the base; the others only add names
+        log.warn?.(`mp3quran ${what} (${lang}): ${error.message}`);
+        return null;
+      });
+    })));
+    const byId = (list) => new Map((list ?? []).map((x) => [x.id, x]));
+    // soft hyphens and other invisible marks out; Latin names start with a capital
+    const clean = (s) => cleanName(s);
+
+    // surah names
+    for (const lang of langs) {
+      const suwar = data[`suwar:${lang}`]?.suwar;
+      if (suwar) setSurahNames(lang, [...suwar].sort((x, y) => x.id - y.id).map((s) => s.name));
+    }
+
+    // reciters: one entry per recording, with the reciter's and the riwaya's name per language
+    const reciterLangs = langs.map((lang) => [lang, byId(data[`reciters:${lang}`]?.reciters)]);
     catalogue.clear();
-    for (const r of ar.reciters) {
-      const e = english.get(r.id);
-      for (const m of r.moshaf) {
-        const me = e?.moshaf.find((x) => x.id === m.id);
+    for (const rec of data["reciters:ar"].reciters) {
+      for (const m of rec.moshaf) {
+        const names = {};
+        const rewayas = {};
+        for (const [lang, map] of reciterLangs) {
+          const other = map.get(rec.id);
+          if (!other) continue;
+          if (looksLikeName(clean(other.name))) names[lang] = clean(other.name);
+          const mo = other.moshaf.find((x) => x.id === m.id);
+          if (mo && looksLikeName(clean(mo.name))) rewayas[lang] = clean(mo.name);
+        }
         catalogue.set(`m${m.id}`, {
-          ar: String(r.name).trim(),
-          latin: String(e?.name ?? r.name).trim(),
-          rewayaAr: String(m.name).trim(),
-          rewaya: String(me?.name ?? m.name).trim(),
+          ar: clean(rec.name),
+          latin: names.en || clean(rec.name),
+          rewayaAr: clean(m.name),
+          rewaya: rewayas.en || clean(m.name),
+          names,
+          rewayas,
           base: m.server,
           surahs: new Set(String(m.surah_list).split(",").map(Number)),
         });
       }
     }
-    const radioEn = new Map(radEn.radios.map((r) => [r.id, r]));
-    radios.length = 0;
-    for (const r of radAr.radios) {
-      radios.push({ id: `r${r.id}`, ar: String(r.name).trim(), latin: String(radioEn.get(r.id)?.name ?? r.name).trim(), url: r.url });
+    // the five main reciters take their names from the catalogue too
+    for (const main of Object.values(RECITERS)) {
+      const same = [...catalogue.values()].find((c) => c.base === main.base);
+      if (same) main.names = same.names;
     }
-    log.info?.(`mp3quran: ${catalogue.size} recordings, ${radios.length} radio stations`);
+
+    const radioLangs = langs.map((lang) => [lang, byId(data[`radios:${lang}`]?.radios)]);
+    radios.length = 0;
+    for (const rad of data["radios:ar"].radios) {
+      const names = {};
+      for (const [lang, map] of radioLangs) {
+        const name = clean(map.get(rad.id)?.name);
+        if (looksLikeName(name)) names[lang] = name;
+      }
+      radios.push({ id: `r${rad.id}`, ar: clean(rad.name), latin: names.en || clean(rad.name), names, url: rad.url });
+    }
+    log.info?.(`mp3quran: ${catalogue.size} recordings, ${radios.length} radio stations, names in ${langs.length} languages`);
   } catch (error) {
     log.warn?.(`mp3quran catalogue not loaded (${error.message}); the five main reciters still work`);
   }

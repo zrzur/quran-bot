@@ -26,8 +26,16 @@ Russian, Simplified Chinese). Every server sets it up for itself.
 - **A quiz** made from the Quran (which surah is this ayah from, complete the ayah, how many
   ayahs, Makkah or Madinah, the order of a surah), with points and a leaderboard per server.
 
-The bot answers each person in their language: Zrzur sends the language of their app with
-every command. Automatic posts use the server's language (`/setup language`, Arabic by default).
+**One language per server.** `/setup language` (Arabic until changed) sets the language of
+everything the bot writes in that server: replies, the panel, cards, automatic posts. Nothing
+mixes: surah, reciter, riwaya and radio names come from mp3quran.net in each language; the
+Hisn al-Muslim chapter titles, the meanings of the 99 names and the calculation methods were
+translated for this bot; the English meaning of a dhikr shows only in English (the source has
+no other). In direct messages the bot follows the person's app language.
+
+**Image cards.** Azkar and Quranic duas are drawn on a paper card in the Amiri typefaces (Amiri
+Quran for the Uthmani text), with the chapter title on Arabic servers and how many times to say
+it. Private answers cannot carry uploaded images, so they show the text instead.
 
 ## Commands
 
@@ -109,17 +117,17 @@ Everything else is chosen in the server with `/quran` and `/setup` and kept in
 
 ## Sources
 
-Read from these services; nothing of them is shipped with the bot. Texts are downloaded once
+Read from these services; nothing of them is shipped with the bot except the Amiri fonts (SIL Open Font License, `assets/fonts/OFL.txt`). Texts are downloaded once
 and kept in the data folder.
 
 | What | From |
 |---|---|
 | Quran text (Uthmani, simple), translations, Tafsir al-Muyassar | api.alquran.cloud |
 | Translations | Saheeh International (en), Bubenheim & Elyas (de), Hamidullah (fr), Cortés (es), Kuliev (ru), Ma Jian (zh) |
-| Recitations, reciters, radios | mp3quran.net |
+| Recitations; reciter, riwaya, radio and surah names in seven languages | mp3quran.net |
 | Ayah recitation and ayah images | cdn.islamic.network |
 | Mushaf pages | files.quran.app (King Fahd Complex pages of Quran for Android), on a white background by wsrv.nl |
-| Azkar, their recordings | hisnmuslim.com (Arabic and English only: other languages see the English translation) |
+| Azkar, their recordings | hisnmuslim.com (Arabic, and an English meaning shown on English servers) |
 | Prayer times, the 99 names | api.aladhan.com |
 | Hijri date | the Umm al-Qura calendar built into Node.js |
 
@@ -134,6 +142,8 @@ mp3quran.net MP3 ──► FFmpeg (48 kHz mono PCM) ──► @livekit/rtc-node 
 | File | |
 |---|---|
 | `src/index.js` | commands, buttons and start-up |
+| `src/cards.js` | image cards (@napi-rs/canvas, Amiri fonts in `assets/fonts`, SIL OFL) |
+| `src/azkar-titles.js`, `src/names-meanings.js` | chapter titles and name meanings in six languages |
 | `src/panel.js` | the live panel: its view, posting, pinning and updating |
 | `src/station.js` | one voice station per server: joins, plays, moves on, rejoins, skips a surah that fails five times |
 | `src/player.js` | FFmpeg with network reconnects; 10 ms frames; volume per frame |

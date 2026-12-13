@@ -14,14 +14,15 @@ import { dispose } from "@livekit/rtc-node";
 import { Store } from "./db.js";
 import { Quran } from "./quran.js";
 import { Azkar, MORNING_EVENING } from "./azkar.js";
-import { PrayerTimes, METHODS, hijri } from "./prayer.js";
+import { PrayerTimes, METHODS, hijri, methodName } from "./prayer.js";
 import { loadNames } from "./names.js";
 import { Station } from "./station.js";
 import { Scheduler, EVERY, FEATURES } from "./scheduler.js";
 import { Quizzes } from "./quiz.js";
 import { Panels, findSurah } from "./panel.js";
+import { renderCard } from "./cards.js";
 import { findRadios, findReciters, knownReciter, loadCatalogue, looseName, radio, radioLabel } from "./reciters.js";
-import { SURAHS } from "./surahs.js";
+import { allSurahNames } from "./surahs.js";
 import { CMD, LANGS, interval, localizations, pickLang, reciterName, surahName, t } from "./i18n.js";
 import {
   COLOR, TASBIH, ayahView, azkarView, duasView, helpView, mushafView, namesView, prayerView,
@@ -65,7 +66,7 @@ const client = new Client({
 });
 client.on?.("error", (error) => log.error(`gateway: ${error?.message ?? error}`));
 
-const scheduler = new Scheduler({ client, store, quran, azkar, prayer, log });
+const scheduler = new Scheduler({ client, store, quran, azkar, prayer, log, withCard: (build) => withCard(build) });
 const quizzes = new Quizzes({ client, quran, store, log });
 const panels = new Panels({
   client, store, quran, log, appUrl: APP_URL,
@@ -130,7 +131,8 @@ const everyChoices = EVERY.map((m) => ({
   name_localizations: Object.fromEntries(LANGS.slice(1).map((l) => [l, interval(m, l)])),
   value: m,
 }));
-const methodChoices = METHODS.map((m) => ({ name: m.name, value: m.id }));
+// methods are offered by autocomplete, in the server's language (seven languages of choices would
+// pass the 8000 characters a command may have)
 const auto = (name, key) =>
   sub(name, key, [
     opt("Channel", "channel", "channelText", { required: true, channel_types: ["Text"] }),
@@ -171,7 +173,7 @@ const COMMANDS = [
     options: [
       opt("String", "city", "city", { required: true, max_length: 80 }),
       opt("String", "country", "country", { max_length: 80 }),
-      opt("Integer", "method", "method", { choices: methodChoices }),
+      opt("Integer", "method", "method", { autocomplete: true }),
       privateOpt,
     ],
   },
@@ -203,7 +205,7 @@ const COMMANDS = [
         opt("Channel", "channel", "channelText", { required: true, channel_types: ["Text"] }),
         opt("String", "city", "city", { required: true, max_length: 80 }),
         opt("String", "country", "country", { max_length: 80 }),
-        opt("Integer", "method", "method", { choices: methodChoices }),
+        opt("Integer", "method", "method", { autocomplete: true }),
         opt("Role", "role", "role"),
         opt("Boolean", "morning_evening", "morningEvening"),
       ]),
@@ -227,8 +229,31 @@ const COMMANDS = [
   { name: "help", ...d("help") },
 ];
 
+// ---- image cards ---------------------------------------------------------------------------------
+/**
+ * Draw a view's card, upload it and show it in the embed. `build(withCard)` makes the view.
+ * Private answers cannot carry uploaded images: those, and any failure, get the text view.
+ */
+async function withCard(build, privately = false) {
+  if (!privately) {
+    try {
+      const view = build(true);
+      const id = await client.rest.uploadFile("attachments", renderCard(view.card), "card.png", "image/png");
+      view.embeds[0].media(id);
+      delete view.card;
+      return view;
+    } catch (error) {
+      log.warn(`card: ${error.message}`);
+    }
+  }
+  const view = build(false);
+  delete view.card;
+  return view;
+}
+
 // ---- helpers ----------------------------------------------------------------------------------
-const langOf = (i) => pickLang(i.locale);
+/** In a server: the language set with /setup language (Arabic until set); in DMs: the person's app */
+const langOf = (i) => (i.serverId ? scheduler.lang(i.serverId) : pickLang(i.locale));
 const isPrivate = (i, fallback = false) => {
   const v = i.option("private");
   return v === undefined || v === null ? fallback : v === true;
@@ -272,9 +297,8 @@ function surahChoices(i) {
   const q = String(i.focused?.value ?? "").trim().toLocaleLowerCase();
   const hits = [];
   for (let n = 1; n <= 114 && hits.length < 25; n++) {
-    const [ar, latin] = SURAHS[n - 1];
-    if (!q || String(n) === q || ar.includes(q) || latin.toLocaleLowerCase().includes(q)) {
-      hits.push({ name: `${n}. ${lang === "ar" ? ar : `${latin} · ${ar}`}`, value: n });
+    if (!q || String(n) === q || allSurahNames(n).some((name) => name.toLocaleLowerCase().includes(q))) {
+      hits.push({ name: `${n}. ${surahName(n, lang)}`.slice(0, 100), value: n });
     }
   }
   return hits;
@@ -291,6 +315,16 @@ client.autocomplete("quran", "who", (i) => {
 client.autocomplete("quran", "station", (i) =>
   findRadios(i.focused?.value, langOf(i)).map((r) => ({ name: r.name, value: r.id })),
 );
+/** Calculation methods in the server's language */
+function methodOptions(i) {
+  const lang = langOf(i);
+  const q = String(i.focused?.value ?? "").trim().toLocaleLowerCase();
+  return METHODS.filter((m) => !q || m.names.some((n) => n.toLocaleLowerCase().includes(q)))
+    .map((m) => ({ name: methodName(m.id, lang).slice(0, 100), value: m.id }));
+}
+client.autocomplete("prayer", "method", methodOptions);
+client.autocomplete("setup", "method", methodOptions);
+
 client.autocomplete("azkar", "chapter", (i) =>
   azkar.find(i.focused?.value, langOf(i)).map((c) => ({ name: `${c.id}. ${c.title}`.slice(0, 100), value: c.id })),
 );
@@ -420,7 +454,12 @@ client.command("mushaf", needQuran(async (i) => {
   return answer(i, mushafView(quran, page, langOf(i)), isPrivate(i, true));
 }));
 
-client.command("duas", needQuran(async (i) => answer(i, duasView(quran, 0, langOf(i)), isPrivate(i))));
+client.command("duas", needQuran(async (i) => {
+  const lang = langOf(i);
+  const privately = isPrivate(i);
+  await i.deferReply({ ephemeral: privately });
+  return i.editReply(await withCard((card) => duasView(quran, 0, lang, card), privately));
+}));
 
 client.command("azkar", guard(async (i) => {
   const lang = langOf(i);
@@ -430,7 +469,7 @@ client.command("azkar", guard(async (i) => {
   await i.deferReply({ ephemeral: isPrivate(i) });
   const items = await azkar.items(id);
   if (!items.length) return i.editReply({ content: t("failed", lang) });
-  return i.editReply(azkarView(chapter, items, 0, lang));
+  return i.editReply(await withCard((card) => azkarView(chapter, items, 0, lang, card), isPrivate(i)));
 }));
 
 client.command("names", guard(async (i) => {
@@ -610,7 +649,8 @@ client.command("setup", needQuran(async (i) => {
       if (!LANGS.includes(value)) return say(i, t("failed", lang));
       store.set(server, "lang", value);
       panels.schedule(server, 500);
-      return say(i, t("setupLang", lang, { lang: t("langName", value) }));
+      // the answer already in the new language
+      return say(i, t("setupLang", value, { lang: t("langName", value) }));
     }
     default: {
       const line = (feature) => {
@@ -698,11 +738,22 @@ client.component("azkar:", guard(async (i) => {
   const lang = langOf(i);
   const chapter = azkar.chapter(id);
   if (!chapter) return say(i, t("unknownChapter", lang));
-  const message = azkarView(chapter, await azkar.items(id), Number(k), lang);
-  return kind === "open" ? i.reply({ ...message, ephemeral: true }) : i.update(message);
+  const items = await azkar.items(id);
+  if (kind === "open") return i.reply({ ...azkarView(chapter, items, Number(k), lang), ephemeral: true });
+  const privately = !!i.message?.ephemeral;
+  if (!privately) await i.deferUpdate(); // drawing and uploading take a moment
+  const message = await withCard((card) => azkarView(chapter, items, Number(k), lang, card), privately);
+  return privately ? i.update(message) : i.editReply(message);
 }));
 
-client.component("duas:", needQuran(async (i) => i.update(duasView(quran, Number(parts(i)[2]), langOf(i)))));
+client.component("duas:", needQuran(async (i) => {
+  const lang = langOf(i);
+  const k = Number(parts(i)[2]);
+  const privately = !!i.message?.ephemeral;
+  if (privately) return i.update(duasView(quran, k, lang));
+  await i.deferUpdate();
+  return i.editReply(await withCard((card) => duasView(quran, k, lang, card)));
+}));
 client.component("names:", guard(async (i) => i.update(namesView(names, Number(parts(i)[2]), langOf(i)))));
 client.component("tasbih:", guard(async (i) => {
   const [, , dhikr, n, goal] = parts(i);
