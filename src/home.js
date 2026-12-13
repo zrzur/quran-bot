@@ -1,7 +1,7 @@
-// The bot's own Quran server (Maher, 2026-12-13): a person creates the server and adds the bot
-// with the rights to manage channels and roles (a bot cannot create a server); with
-// QURAN_HOME_SERVER set to its id, the bot builds the rest itself at start, and again at each
-// start for whatever is missing:
+// A whole Quran server in one command (Maher, 2026-12-13): the bot is for any server that adds
+// it, so /setup server builds, in the server it is run in, everything below, and run again it
+// adds only what is missing. (The bot's own server, QURAN_HOME_SERVER, is built the same way at
+// each start, with one more room: the daily video's review.)
 //  - the rooms: welcome, Quran videos, ayah of the day, azkar, duas, prayer times; the member
 //    videos (send one, the gallery), chat, quiz; the recitation panel and its 24-hour voice room;
 //    two private review rooms for the video reviewers;
@@ -50,7 +50,7 @@ export const LAYOUT = [
     category: "homeCatStaff",
     private: true,
     channels: [
-      { key: "dailyReview", name: "homeDailyReviewRoom" },
+      { key: "dailyReview", name: "homeDailyReviewRoom", ownerOnly: true },
       { key: "subReview", name: "homeSubReviewRoom" },
     ],
   },
@@ -60,8 +60,8 @@ export const LAYOUT = [
  * Build what is missing in the home server and switch its features on.
  * @returns the home setting: { channels: { key: id }, role, welcome }
  */
-export async function buildHome({ client, store, server, me, panels, stationFor, log = console }) {
-  const lang = store.get(server, "lang", null) ?? "ar";
+export async function buildHome({ client, store, server, me, panels, stationFor, log = console, lang: asked = null, city = "Makkah", country = "Saudi Arabia", owner = false }) {
+  const lang = store.get(server, "lang", null) ?? asked ?? "ar";
   if (!store.get(server, "lang", null)) store.set(server, "lang", lang);
   const home = store.get(server, "home", null) ?? { channels: {}, role: null, welcome: null };
   const info = await client.servers.fetch(server);
@@ -87,7 +87,7 @@ export async function buildHome({ client, store, server, me, panels, stationFor,
 
   let made = 0;
   for (const group of LAYOUT) {
-    const missing = group.channels.filter((c) => !home.channels[c.key] || !exists.has(home.channels[c.key]));
+    const missing = group.channels.filter((c) => (owner || !c.ownerOnly) && (!home.channels[c.key] || !exists.has(home.channels[c.key])));
     if (!missing.length) continue;
     const category = await step(`category ${group.category}`, () => client.servers.ensureCategory(server, t(group.category, lang)));
     for (const c of missing) {
@@ -123,8 +123,8 @@ export async function buildHome({ client, store, server, me, panels, stationFor,
   if (ch.azkar) once("auto:azkar", { channel: ch.azkar, every: 360, role: null, last: 0 });
   if (ch.duas) once("auto:duas", { channel: ch.duas, every: 720, role: null, last: 0 });
   if (ch.prayer) {
-    once("adhan", { channel: ch.prayer, city: "Makkah", country: "Saudi Arabia", method: 4, role: null, morningEvening: true });
-    once("jumuah", { channel: ch.prayer, city: "Makkah", country: "Saudi Arabia", method: 4, role: null, khutbah: false });
+    once("adhan", { channel: ch.prayer, city, country, method: 4, role: null, morningEvening: true });
+    once("jumuah", { channel: ch.prayer, city, country, method: 4, role: null, khutbah: false });
   }
   if (ch.inbox && ch.subReview && ch.gallery) {
     store.set(server, "submissions", { inbox: ch.inbox, review: ch.subReview, gallery: ch.gallery, reviewRole: home.role, perDay: 3 });
@@ -146,5 +146,7 @@ export async function buildHome({ client, store, server, me, panels, stationFor,
     }
   }
   log.info?.(`[${server}] home: ${made ? `${made} rooms made` : "all rooms in place"}`);
+  // the rooms it should have and could not make (missing rights)
+  home.missing = LAYOUT.flatMap((g) => g.channels).filter((c) => (owner || !c.ownerOnly) && !ch[c.key]).map((c) => c.key);
   return home;
 }

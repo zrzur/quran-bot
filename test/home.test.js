@@ -39,9 +39,10 @@ test("the home server is built once, its features switched on, and repaired late
   const started = [];
   const panels = { post: async (s, ch) => store.set(s, "panel", { channel: ch }) };
   const stationFor = () => ({ start: async (ch) => (started.push(ch), store.set("S", "voice", { channelId: ch })) });
-  const home = await buildHome({ client, store, server: "S", me: "BOT", panels, stationFor, log: {} });
+  const home = await buildHome({ client, store, server: "S", me: "BOT", panels, stationFor, log: {}, owner: true });
 
   const rooms = LAYOUT.flatMap((g) => g.channels);
+  assert.deepEqual(home.missing, []);
   assert.equal(client.calls.filter((c) => c[0] === "channel").length, rooms.length);
   assert.equal(Object.keys(home.channels).length, rooms.length);
   assert.ok(client.calls.some((c) => c[0] === "channel" && c[1] === "أرسل-فيديو"), "Arabic names first");
@@ -60,12 +61,24 @@ test("the home server is built once, its features switched on, and repaired late
 
   // a second start makes nothing new, and the welcome is not posted again
   const before = client.calls.length;
-  await buildHome({ client, store, server: "S", me: "BOT", panels, stationFor, log: {} });
+  await buildHome({ client, store, server: "S", me: "BOT", panels, stationFor, log: {}, owner: true });
   assert.equal(client.calls.slice(before).filter((c) => ["channel", "role", "send"].includes(c[0])).length, 0);
 });
 
+test("any server: the same setup in its language and city, without the bot's own review room", async () => {
+  const client = fakeClient();
+  const store = new Store(":memory:");
+  const stationFor = () => ({ start: async () => {} });
+  const home = await buildHome({ client, store, server: "T", me: "BOT", panels: { post: async () => {} }, stationFor, log: {}, lang: "de", city: "Berlin", country: "Germany" });
+  assert.equal(home.channels.dailyReview, undefined);
+  assert.equal(Object.keys(home.channels).length, LAYOUT.flatMap((g) => g.channels).length - 1);
+  assert.ok(client.calls.some((c) => c[0] === "channel" && c[1] === "video-senden"));
+  assert.equal(store.get("T", "adhan").city, "Berlin");
+  assert.deepEqual(home.missing, []);
+});
+
 test("every new text in the seven languages", () => {
-  const keys = ["homeWelcome", "homeInboxTopic", "homeReviewerRole", "subGot", "subReady", "subApproved", "subRejected", "subLimit", "subFailed", "vidPublish", "vidApprove", "vidReject"];
+  const keys = ["setServer", "serverDone", "serverPartial", "homeWelcome", "homeInboxTopic", "homeReviewerRole", "subGot", "subReady", "subApproved", "subRejected", "subLimit", "subFailed", "vidPublish", "vidApprove", "vidReject"];
   for (const key of keys) {
     for (const lang of LANGS) assert.notEqual(t(key, lang, {}), key, `${key} ${lang}`);
   }

@@ -75,15 +75,16 @@ export function titleFor(surah, from, to, reciter, lang = "en") {
 }
 
 export class DailyVideos {
-  constructor({ client, store, quran, footage, platforms = [], config = videoConfig(), work, log = console, ffmpeg, ffprobe, now = () => new Date(), uiLang = () => "ar" }) {
-    Object.assign(this, { client, store, quran, footage, platforms, config, work, log, ffmpeg, ffprobe, now, uiLang });
+  constructor({ client, store, quran, footage, platforms = [], config = videoConfig(), work, log = console, ffmpeg, ffprobe, now = () => new Date(), uiLang = () => "ar", galleries = () => [] }) {
+    // galleries: the videos rooms of the servers that have the whole Quran setup (/setup server)
+    Object.assign(this, { client, store, quran, footage, platforms, config, work, log, ffmpeg, ffprobe, now, uiLang, galleries });
     this.busy = false;
     this.timer = null;
   }
 
   /** On when it can do something with what it makes */
   get enabled() {
-    return this.config.times.length > 0 && Boolean(this.config.review || (this.config.auto && (this.platforms.length || this.config.gallery)));
+    return this.config.times.length > 0 && Boolean(this.config.review || (this.config.auto && (this.platforms.length || this.galleries().length)));
   }
 
   get state() {
@@ -181,9 +182,10 @@ export class DailyVideos {
   async #ask(entry) {
     const data = await readFile(entry.file);
     const lang = this.uiLang();
-    const where = [...(this.config.gallery ? ["Zrzur"] : []), ...this.platforms.map((p) => p.name)].join(", ") || t("vidNoPlatform", lang);
+    const rooms = this.galleries().length;
+    const where = [...(rooms ? [`Zrzur ×${rooms}`] : []), ...this.platforms.map((p) => p.name)].join(", ") || t("vidNoPlatform", lang);
     const row = new ActionRowBuilder().addComponents(
-      new ButtonBuilder().setCustomId(`video:publish:${entry.id}`).setLabel(t("vidPublish", lang, { where })).setStyle(ButtonStyle.Success).setDisabled(!this.platforms.length && !this.config.gallery),
+      new ButtonBuilder().setCustomId(`video:publish:${entry.id}`).setLabel(t("vidPublish", lang, { where })).setStyle(ButtonStyle.Success).setDisabled(!this.platforms.length && !rooms),
       new ButtonBuilder().setCustomId(`video:again:${entry.id}`).setLabel(t("vidAnother", lang)).setStyle(ButtonStyle.Secondary),
       new ButtonBuilder().setCustomId(`video:skip:${entry.id}`).setLabel(t("vidSkip", lang)).setStyle(ButtonStyle.Danger),
     );
@@ -205,17 +207,20 @@ export class DailyVideos {
     delete state.pending[id];
     this.save(state);
     const results = await publishEverywhere(this.platforms, { file: entry.file, caption: entry.caption, title: entry.title, tags: ["Quran", "القرآن", "Islam", "تلاوة"] });
-    // and in the bot's own server, in its videos room
-    if (this.config.gallery) {
-      try {
-        const sent = await this.client.messages.send(this.config.gallery, {
-          content: entry.caption.split("\n#")[0].trim(),
-          files: [{ name: `quran-${entry.surah}-${entry.from}.mp4`, data: await readFile(entry.file) }],
-        });
-        results.unshift({ platform: "Zrzur", ok: true, id: sent?._id ?? null, url: `<#${this.config.gallery}>` });
-      } catch (error) {
-        results.unshift({ platform: "Zrzur", ok: false, error: error.message });
+    // and in every server with the whole Quran setup, in its videos room
+    const rooms = this.galleries();
+    if (rooms.length) {
+      const data = await readFile(entry.file);
+      let ok = 0;
+      for (const room of rooms) {
+        try {
+          await this.client.messages.send(room, { content: entry.caption.split("\n#")[0].trim(), files: [{ name: `quran-${entry.surah}-${entry.from}.mp4`, data }] });
+          ok += 1;
+        } catch (error) {
+          this.log.warn?.(`daily video ${id}: room ${room}: ${error.message}`);
+        }
       }
+      results.unshift(ok ? { platform: "Zrzur", ok: true, id: `${ok}/${rooms.length}`, url: `${ok}/${rooms.length} servers` } : { platform: "Zrzur", ok: false, error: "no videos room took it" });
     }
     for (const r of results) {
       if (r.ok) this.log.info?.(`daily video ${id}: on ${r.platform} ${r.url ?? r.id}${r.privacy ? ` (${r.privacy})` : ""}`);

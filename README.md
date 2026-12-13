@@ -3,7 +3,12 @@
 A Quran bot for Zrzur servers, in seven languages (English, Arabic, German, French, Spanish,
 Russian, Simplified Chinese). Every server sets it up for itself.
 
-- **One command sets it all up.** `/setup create` makes a *Holy Quran* category with a
+- **A whole Quran server in one command.** `/setup server` turns the server it is run in into a
+  Quran server: rooms for videos, the ayah of the day, azkar, duas and prayer times, a room where
+  members send their own clips (made into Quran videos), the recitation panel and its 24-hour
+  voice room, a hidden review room and a "Video reviewer" role, all switched on, with a welcome.
+  Run again, it adds only what is missing.
+- **Or just the recitation.** `/setup create` makes a *Holy Quran* category with a
   read-only text room for the live panel and a listen-only voice room, and starts the recitation.
 - **A live panel** pinned in a text room: the surah now reciting, since when, its ayahs, juz and
   place of revelation, the reciter, the room, the volume and what comes next. It updates by
@@ -83,6 +88,7 @@ Starting, stopping and changing the recitation, stopping a quiz and `/setup` nee
 | `/setup azkar`, `/setup duas`, `/setup ayat` `channel: every: role:` | automatic posts (a first one is sent at once) |
 | `/setup adhan channel: city: country: method: role: morning_evening:` | adhan notices, and morning and evening azkar |
 | `/jumuah setup channel: city: country: role: khutbah:`, `/jumuah stop` | Friday posts, and the live Friday prayer from Makkah in the voice room |
+| `/setup server city: country:` | the whole Quran server: rooms, reviewer role, features, welcome (adhan for Makkah unless a city is given) |
 | `/setup create everyone:` | the Quran category, its panel room and 24/7 voice room, all at once |
 | `/setup panel channel: everyone:` | the live panel in a text channel you choose (`everyone`: anyone may use its buttons) |
 | `/setup off feature:`, `/setup language`, `/setup show` | turn a post off, the posts' language, all settings |
@@ -103,7 +109,8 @@ Starting, stopping and changing the recitation, stopping a quiz and `/setup` nee
    docker compose logs -f
    ```
 
-4. In your server: `/setup create` (needs the bot to have Manage Channels and Manage
+4. In your server: `/setup server` for everything (needs Manage Channels, Manage Roles and
+   Manage Permissions), or `/setup create` for the recitation alone (needs the bot to have Manage Channels and Manage
    Permissions), or `/quran start channel:<voice channel>` and `/setup panel channel:<text channel>`
    in rooms you already have. Then `/setup …` as you like.
 
@@ -189,15 +196,18 @@ mp3quran.net MP3 ──► FFmpeg (48 kHz mono PCM) ──► @livekit/rtc-node 
              @zrzur/sdk: sign-in, slash commands, buttons, forms, posts, status, voice ticket
 ```
 
-## The Quran server
+## A whole Quran server
 
-A bot cannot create a server. Create one on Zrzur, add the bot with Manage Channels and Manage
-Roles, and put the server id in `QURAN_HOME_SERVER`. At every start the bot builds what is missing:
-the rooms (welcome, Quran videos, ayah of the day, azkar, duas, prayer times; send a video, member
-videos, chat, quiz; the recitation panel and its voice room; two hidden review rooms), a "Video
-reviewer" role, and the features (ayahs, azkar, duas, the adhan and Friday posts for Makkah, the
-24-hour recitation). The daily video is reviewed there and posted in its videos room as well as on
-the social accounts.
+Any server that adds the bot can run `/setup server` (a member who may manage the server). The
+bot makes, in that server's language: the rooms (welcome, Quran videos, ayah of the day, azkar,
+duas, prayer times; send a video, member videos, chat, quiz; the recitation panel and its voice
+room; a hidden review room), a "Video reviewer" role, and the features (ayahs, azkar, duas, the
+adhan and Friday posts for the city given, Makkah by default, the 24-hour recitation). Once a
+daily video is approved, it is posted in the Quran videos room of every server with this setup,
+as well as on the bot's social accounts.
+
+The bot's own server, if it has one (`QURAN_HOME_SERVER`), is built the same way at every start,
+with one more hidden room where the daily video is reviewed.
 
 **Member videos.** In the "send a video" room members post their own clips (4 s to 2 min, up to
 100 MB, three a day). The bot removes the sound, lays a recitation and the ayahs on the clip, and

@@ -96,6 +96,7 @@ const daily = new DailyVideos({
   // TikTok replaces the refresh token at each use: the latest is kept in the database
   platforms: platforms(env, { tiktok: { tokens: { get: () => store.get(BOT, "tiktok-refresh"), set: (v) => store.set(BOT, "tiktok-refresh", v) } } }),
   uiLang: () => (HOME ? scheduler.lang(HOME) : STATUS_LANG),
+  galleries: () => store.all("home").map((h) => h.value?.channels?.videos).filter(Boolean),
 });
 // The bot's own Quran server, built by the bot (src/home.js); a person creates it and adds the bot
 const HOME = env.QURAN_HOME_SERVER || null;
@@ -257,6 +258,10 @@ const COMMANDS = [
         opt("Boolean", "everyone", "everyone"),
       ]),
       sub("create", "setCreate", [opt("Boolean", "everyone", "everyone")]),
+      sub("server", "setServer", [
+        opt("String", "city", "cityOpt", { max_length: 80 }),
+        opt("String", "country", "country", { max_length: 80 }),
+      ]),
       sub("off", "setOff", [
         opt("String", "feature", "feature", {
           required: true,
@@ -654,6 +659,25 @@ client.command("setup", needQuran(async (i) => {
       }
       return i.editReply({ content: t("panelPosted", lang, { channel: mention(channel) }) });
     }
+    case "server": {
+      // the whole Quran setup in this server: rooms, a reviewer role, the features, a welcome
+      await i.deferReply({ ephemeral: true });
+      const city = String(i.option("city") ?? "").trim() || "Makkah";
+      const country = String(i.option("country") ?? "").trim() || (city === "Makkah" ? "Saudi Arabia" : "");
+      let home;
+      try {
+        home = await buildHome({ client, store, server, me: client.user?._id ?? client.user?.id, panels, stationFor, log, lang: postLang, city, country, owner: server === HOME });
+      } catch (error) {
+        log.warn(`[${server}] /setup server: ${error.message}`);
+        return i.editReply({ content: t("createFailed", lang) });
+      }
+      if (!Object.keys(home.channels).length) return i.editReply({ content: t("createFailed", lang) });
+      return i.editReply({
+        content: home.missing.length
+          ? t("serverPartial", lang, { n: home.missing.length })
+          : t("serverDone", lang, { welcome: mention(home.channels.welcome), inbox: mention(home.channels.inbox) }),
+      });
+    }
     case "create": {
       await i.deferReply({ ephemeral: true });
       let textId;
@@ -1035,10 +1059,9 @@ void showStatus();
   panels.refreshAll();
   if (HOME) {
     try {
-      const home = await buildHome({ client, store, server: HOME, me: client.user?._id ?? client.user?.id, panels, stationFor, log });
-      // the daily video is reviewed and shown in the home server unless .env names other rooms
+      const home = await buildHome({ client, store, server: HOME, me: client.user?._id ?? client.user?.id, panels, stationFor, log, owner: true });
+      // the daily video is reviewed in the bot's own server unless .env names another room
       daily.config.review ??= home.channels.dailyReview ?? null;
-      daily.config.gallery = home.channels.videos ?? null;
       daily.config.reviewRole = home.role ?? null;
     } catch (error) {
       log.error(`home server ${HOME}: ${error.message}`);
