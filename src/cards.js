@@ -91,7 +91,7 @@ const bare = (t) => t.replace(/[ً-ٰٟۖ-ۭ ]/g, "").replace(/ٱ/g, "ا");
 /** Words that lead into what follows: a line never ends on one (أَلَا | بِذِكْرِ ٱللَّهِ) */
 const LEADS = new Set([
   "ألا", "إن", "أن", "إنا", "إنما", "أنما", "لا", "ولا", "فلا", "من", "ومن", "فى", "في", "على", "إلى", "إلا", "ثم", "قل", "يا", "يأيها",
-  "لم", "لن", "قد", "لقد", "ولقد", "ما", "وما", "عن", "أو", "بل", "كل", "إذا", "وإذا", "فإذا", "حتى", "الذين", "والذين", "الذى", "التى", "رب", "ربنا",
+  "لم", "لن", "قد", "كما", "وكما", "لما", "ولما", "إذ", "وإذ", "لقد", "ولقد", "ما", "وما", "عن", "أو", "بل", "كل", "إذا", "وإذا", "فإذا", "حتى", "الذين", "والذين", "الذى", "التى", "رب", "ربنا",
 ]);
 /** ٱللَّهِ in the genitive: it follows a word that governs it */
 const isAllahGenitive = (t) => t.replace(/[ً-ٰٟ]/g, "") === "ٱلله" && /ِ$/.test(t);
@@ -187,6 +187,51 @@ function row(text, font, color, lead, { width = TEXT_WIDTH, cjk = false, max = 9
   if (lines.length > max) lines = [...lines.slice(0, max - 1), `${lines[max - 1]}…`];
   return { lines, font, color, lead, gap, rtl: isArabic(text) };
 }
+/** The ayah's size on a video, and how many of its lines one screen shows */
+export const SCREEN_SIZE = 88;
+export const SCREEN_LINES = 3;
+const letters = (t) => bare(t).replace(/[\s۝٠-٩]/g, "").length;
+
+/**
+ * A long ayah in screens of at most three lines (Maher, 2026-12-13: little text, well placed):
+ * cut between words, never before a pause mark or the ayah's circle, best at a pause, the
+ * screens about even. Each screen is the ayah's own words, in order.
+ */
+export function videoScreens(text, { size = SCREEN_SIZE, lines = SCREEN_LINES, width = 860 } = {}) {
+  // words with what belongs to them (pause marks, the circle, ٱللَّهِ after its governing word)
+  const units = [];
+  for (const token of String(text).trim().split(/\s+/)) {
+    const attached = PAUSE_ONLY.test(token) || /^۝[٠-٩]*$/.test(token) || /^[٠-٩]+$/.test(token) || isAllahGenitive(token);
+    if (units.length && attached) units[units.length - 1] += ` ${token}`;
+    else units.push(token);
+  }
+  probe.font = `${size}px "Scheherazade New"`;
+  const count = (t) => wrap(probe, t, width).length;
+  const out = [];
+  let rest = units;
+  while (rest.length) {
+    const all = rest.join(" ");
+    const n = count(all);
+    if (n <= lines) {
+      out.push(all);
+      break;
+    }
+    const target = letters(all) / Math.ceil(n / lines);
+    let best = { k: 1, score: Infinity };
+    for (let k = 1; k < rest.length; k++) {
+      const part = rest.slice(0, k).join(" ");
+      if (count(part) > lines) break;
+      const end = rest[k - 1].split(" ");
+      let score = Math.abs(letters(part) - target) / target;
+      if (PAUSE_ONLY.test(end.at(-1))) score -= 0.35;
+      if (LEADS.has(bare(end[0]))) score += 0.6;
+      if (score < best.score) best = { k, score };
+    }
+    out.push(rest.slice(0, best.k).join(" "));
+    rest = rest.slice(best.k);
+  }
+  return out;
+}
 const heightOf = (rows) => rows.reduce((h, r) => h + r.gap + r.lines.length * r.lead, 0);
 
 // ---- video layers (9:16) ------------------------------------------------------------------------
@@ -218,7 +263,7 @@ export function renderVideoShade() {
  * @param brand  the channel's name, small under the reference (the top of the frame is covered
  *               by the platforms' tabs), or none
  */
-export function renderVideoText({ lang = "en", main, quran = true, sub = null, ref = null, brand = null }) {
+export function renderVideoText({ lang = "ar", main, quran = true, sub = null, ref = null, brand = null, maxSize = 100 }) {
   const width = 860;
   const cjk = lang === "zh-Hans";
   let rows;
@@ -228,7 +273,7 @@ export function renderVideoText({ lang = "en", main, quran = true, sub = null, r
   for (let a = 60; a >= 52; a -= 4) steps.push([a, 36, 54]);
   for (const a of [52, 48, 44]) steps.push([a, 32, 47]);
   steps.push([44, 29, 42], [40, 27, 39]);
-  for (const [size, subSize, subLead] of steps) {
+  for (const [size, subSize, subLead] of steps.filter(([s]) => s <= maxSize)) {
     rows = [
       row(quran ? String(main).trim() : tidy(main), `${size}px "${quran ? "Scheherazade New" : "Amiri Bold"}"`, IVORY, Math.round(size * (quran ? 1.95 : 1.62)), { width }),
       row(typeset(sub ?? ""), serifFont(lang, subSize), SOFT, subLead, { width: width - 20, cjk, gap: 34 }),

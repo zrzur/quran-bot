@@ -31,7 +31,7 @@ export function videoConfig(env = process.env) {
     review: env.VIDEO_REVIEW_CHANNEL || null,
     reviewers: list(env.VIDEO_REVIEWERS),
     auto: env.VIDEO_AUTO_PUBLISH === "true",
-    lang: env.VIDEO_LANG ?? "en",
+    lang: env.VIDEO_LANG ?? "ar",
     reciters: reciters.length ? reciters : Object.keys(VIDEO_RECITERS),
     brand: env.VIDEO_BRAND === "none" ? null : (env.VIDEO_BRAND ?? "zrzur.com"),
   };

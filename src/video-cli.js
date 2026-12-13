@@ -1,6 +1,6 @@
 // Make one Quran video from the command line (proposal 0039):
 //
-//   node src/video-cli.js --surah 94 --from 1 --to 8 --bg assets/photos/sea.jpg --lang en --out out.mp4
+//   node src/video-cli.js --surah 94 --from 1 --to 8 --bg assets/photos/sea.jpg --out out.mp4
 //
 // --bg takes a video (footage), an image, or "auto" (nature footage from Pexels or Pixabay with
 // their keys, else a photo; --theme e.g. "misty mountains"); --reciter one of VIDEO_RECITERS (ar.alafasy);
@@ -19,7 +19,7 @@ for (let k = 0; k < argv.length; k++) {
   if (argv[k].startsWith("--")) opts[argv[k].slice(2)] = argv[k + 1]?.startsWith("--") || argv[k + 1] === undefined ? true : argv[++k];
 }
 if (!opts.surah || !opts.bg || !opts.out) {
-  console.error("usage: node src/video-cli.js --surah N --from A [--to B] --bg FILE --out FILE.mp4 [--lang en] [--reciter ar.alafasy] [--brand TEXT]");
+  console.error("usage: node src/video-cli.js --surah N --from A [--to B] --bg FILE --out FILE.mp4 [--lang ar] [--reciter ar.alafasy] [--brand TEXT]");
   process.exit(2);
 }
 const log = { info: (m) => console.log(m), warn: (m) => console.warn(m), error: (m) => console.error(m) };
@@ -44,7 +44,7 @@ const result = await makeVideo({
   reciter: opts.reciter ?? "ar.alafasy",
   background,
   still,
-  lang: opts.lang ?? "en",
+  lang: opts.lang ?? "ar",
   brand: opts.brand === "none" ? null : typeof opts.brand === "string" ? opts.brand : "zrzur.com",
   work: join(tmpdir(), `quran-video-${process.pid}`),
   out: opts.out,

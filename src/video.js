@@ -5,7 +5,7 @@
 import { spawn } from "node:child_process";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { renderVideoShade, renderVideoText, typeset, VIDEO_HEIGHT, VIDEO_WIDTH } from "./cards.js";
+import { renderVideoShade, renderVideoText, SCREEN_SIZE, typeset, VIDEO_HEIGHT, VIDEO_WIDTH, videoScreens } from "./cards.js";
 import { surahName } from "./i18n.js";
 
 /** Recitations with one mp3 per ayah on cdn.islamic.network */
@@ -139,7 +139,7 @@ export function ffmpegArgs({ background, still, clipSeconds = null, shade, texts
  * @returns { file, seconds, surah, from, to, caption }
  */
 export async function makeVideo({
-  quran, surah, from, to = from, reciter = "ar.alafasy", background, still = false, lang = "en", brand = "zrzur.com",
+  quran, surah, from, to = from, reciter = "ar.alafasy", background, still = false, lang = "ar", brand = "zrzur.com",
   work, out, maxSeconds = 58, ffmpeg = "ffmpeg", ffprobe = "ffprobe", fetchImpl = fetch, log = console,
 }) {
   if (!quran.valid(surah, from) || !quran.valid(surah, to) || to < from) throw new Error(`no such passage ${surah}:${from}-${to}`);
@@ -167,21 +167,33 @@ export async function makeVideo({
   // the layers
   const shade = join(work, "shade.png");
   await writeFile(shade, renderVideoShade());
+  // each ayah on one screen, a long one on a few in turn (at most three lines each), each screen
+  // shown for its share of the recitation
   const texts = [];
+  const shown = [];
   for (let k = 0; k < audios.length; k++) {
     const a = from + k;
-    const file = join(work, `text-${a}.png`);
-    const tr = lang === "ar" ? null : quran.translation(lang, surah, a);
-    // "Ash-Sharh · 94:5", "سورة الشرح · ٥"
+    // "سورة الشرح · ٥"; another language only on request ("Ash-Sharh · 94:5")
     const ref = lang === "ar" ? `سورة ${surahName(surah, "ar")} · ${arabicDigits(a)}` : `${surahName(surah, lang).replace(/'/g, "’")} · ${surah}:${a}`;
     // the ayah ends in the mushaf's circle with its number
-    await writeFile(file, renderVideoText({ lang, main: `${quran.text(surah, a)} ۝${arabicDigits(a)}`, sub: tr?.text ?? null, ref, brand }));
-    texts.push(file);
+    const screens = videoScreens(`${quran.text(surah, a)} ۝${arabicDigits(a)}`);
+    const tr = lang === "ar" || screens.length > 1 ? null : quran.translation(lang, surah, a);
+    const weights = screens.map((s) => s.replace(/[ً-ٰٟۖ-ۭ\s]/g, "").length);
+    const sum = weights.reduce((x, y) => x + y, 0);
+    let at = times[k].start;
+    for (const [n, main] of screens.entries()) {
+      const file = join(work, `text-${a}-${n}.png`);
+      await writeFile(file, renderVideoText({ lang, main, sub: tr?.text ?? null, ref, brand, maxSize: SCREEN_SIZE }));
+      const end = n === screens.length - 1 ? times[k].end : at + (times[k].end - times[k].start) * (weights[n] / sum);
+      texts.push(file);
+      shown.push({ start: at, end });
+      at = end;
+    }
   }
 
   const clipSeconds = still ? null : await duration(background, ffprobe).catch(() => null);
   log.info?.(`video ${surah}:${from}-${last}, ${total.toFixed(1)} s, ${reciter}`);
-  await run(ffmpeg, ffmpegArgs({ background, still, clipSeconds, shade, texts, audios, times, total, out }));
+  await run(ffmpeg, ffmpegArgs({ background, still, clipSeconds, shade, texts, audios, times: shown, total, out }));
   return { file: out, seconds: total, surah, from, to: last, reciter, caption: caption(quran, surah, from, last, reciter, lang) };
 }
 

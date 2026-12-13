@@ -30,7 +30,7 @@ export function videosOf(message) {
 }
 
 export class Submissions {
-  constructor({ client, store, quran, work, log = console, ffmpeg = "ffmpeg", ffprobe = "ffprobe", langOf, canManage, fetchImpl = fetch, brand = "zrzur.com", videoLang = "en" }) {
+  constructor({ client, store, quran, work, log = console, ffmpeg = "ffmpeg", ffprobe = "ffprobe", langOf, canManage, fetchImpl = fetch, brand = "zrzur.com", videoLang = "ar" }) {
     Object.assign(this, { client, store, quran, work, log, ffmpeg, ffprobe, langOf, canManage, fetch: fetchImpl, brand, videoLang });
     this.queue = [];
     this.running = false;
