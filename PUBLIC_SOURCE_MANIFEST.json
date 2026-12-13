@@ -52,7 +52,7 @@
     },
     {
       "path": "README.md",
-      "sha256": "34c2d5f19d20963fe625f917545edd799c70ced431c62043df64a53ab77ee78d",
+      "sha256": "6c29ecab91cc049cc3b5495688cdd0f618380b92c57aa72cdde4ff8ed28bb2ac",
       "bytes": 11072,
       "category": "public-documentation"
     },
@@ -99,6 +99,60 @@
       "category": "reviewed-product-asset"
     },
     {
+      "path": "assets/photos/README.md",
+      "sha256": "078526ff48a75801ab9a6a207a201c89430c44de36ac702be774663db9821294",
+      "bytes": 709,
+      "category": "reviewed-product-asset"
+    },
+    {
+      "path": "assets/photos/dusk.jpg",
+      "sha256": "ec0488299fc15fdd764537861678d8807409fd03c36005a249f08a4ecdf594d5",
+      "bytes": 43181,
+      "category": "reviewed-product-asset"
+    },
+    {
+      "path": "assets/photos/forest.jpg",
+      "sha256": "cd9579c20f95a2122297f0db047ecb19496db4574b2f225abeab4e84052b498a",
+      "bytes": 104218,
+      "category": "reviewed-product-asset"
+    },
+    {
+      "path": "assets/photos/ridges.jpg",
+      "sha256": "8ac310a55bd609679373dddbcaabdb912ee37e5cf0e6291fd92d8d4fa755ba7a",
+      "bytes": 55855,
+      "category": "reviewed-product-asset"
+    },
+    {
+      "path": "assets/photos/rock.jpg",
+      "sha256": "799410a5586fb7df282c63fd1e3b5fc2a9962d237a793dd7505a591f701f868a",
+      "bytes": 47395,
+      "category": "reviewed-product-asset"
+    },
+    {
+      "path": "assets/photos/sea.jpg",
+      "sha256": "debb33436412104a117f3b7650e36cc92e2c3e33c8e7c5cff179bd9c95a2f8ab",
+      "bytes": 49693,
+      "category": "reviewed-product-asset"
+    },
+    {
+      "path": "assets/photos/snownight.jpg",
+      "sha256": "fafdf29ee4dae96db421bf3aa338a66954014e1eec41cda7cb183bcdaaf6f1f3",
+      "bytes": 200235,
+      "category": "reviewed-product-asset"
+    },
+    {
+      "path": "assets/photos/stars.jpg",
+      "sha256": "812cef94209472044212ea2333bc48861fa262b5e1771386d1f0d576512c689e",
+      "bytes": 178843,
+      "category": "reviewed-product-asset"
+    },
+    {
+      "path": "assets/photos/valley.jpg",
+      "sha256": "79961a166574146a5b8549fab71ef6dd4815913440ca53ac512305ab9f6d5297",
+      "bytes": 242938,
+      "category": "reviewed-product-asset"
+    },
+    {
       "path": "compose.yml",
       "sha256": "20683bee4b2588cb43ea80a11ba3a0c4c1d5a9f934ccf23bed3dac61dd79d37d",
       "bytes": 357,
@@ -117,10 +171,40 @@
       "category": "product-source-or-build-manifest"
     },
     {
+      "path": "photo.tmp.mjs",
+      "sha256": "8c01a411ca0c8caae6132842bf8d9b11daaeb37a05ea553c340f8dd416ccd8a2",
+      "bytes": 4909,
+      "category": "product-source-or-build-manifest"
+    },
+    {
+      "path": "psheet.tmp.mjs",
+      "sha256": "e6b13107e3933e6848ae160b8044517cd952333831ff80f97fe31357319f2f27",
+      "bytes": 988,
+      "category": "product-source-or-build-manifest"
+    },
+    {
+      "path": "samples.tmp.mjs",
+      "sha256": "600d9791d32b43642ad6e0cc8c8393fa934959473e4439578ef968c6ddd965db",
+      "bytes": 4211,
+      "category": "product-source-or-build-manifest"
+    },
+    {
       "path": "scripts/publication_guard.py",
       "sha256": "013233534001c5179b26e7cad6b389d3badcddf9cd8fa5ce4d1f79d9cddb9a3e",
       "bytes": 6663,
       "category": "reviewed-build-and-ci"
+    },
+    {
+      "path": "sheet.tmp.mjs",
+      "sha256": "9348b74e35449b1cc5877b2632a2aa77d12a13bd6f35e500b49219f9edd589d5",
+      "bytes": 1176,
+      "category": "product-source-or-build-manifest"
+    },
+    {
+      "path": "sky.tmp.mjs",
+      "sha256": "b58ae04abe59b575f0cc3cf1e3bd845e306bf020f23bc4fdadd83ce5f1d8baaa",
+      "bytes": 3589,
+      "category": "product-source-or-build-manifest"
     },
     {
       "path": "src/azkar-titles.js",
@@ -136,8 +220,8 @@
     },
     {
       "path": "src/cards.js",
-      "sha256": "616a638a5b04266ace03dc6a054b9af76dfa1f45ffcdecf7aa182bd59a57df04",
-      "bytes": 17333,
+      "sha256": "d04eba2a1ec528b7692c1a01d1a2ec87272663a8b1733ccf41ea377e7c07444a",
+      "bytes": 10426,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -154,8 +238,8 @@
     },
     {
       "path": "src/index.js",
-      "sha256": "d00de3e3c7a7a9f9df19aead21cc97c5c742dcddc364728672701c8c458cc230",
-      "bytes": 42481,
+      "sha256": "82912fdf22400101cebed8fd24c9b12b987876b115108bb2e9273300d1984da2",
+      "bytes": 42049,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -172,8 +256,8 @@
     },
     {
       "path": "src/panel.js",
-      "sha256": "0417aad0229422b770d8643f3aa76df59dafe4cbc6ed2b98ff0a2eb44f7a04e3",
-      "bytes": 10939,
+      "sha256": "bb0fb987c9586ddcbf9cfae6dbaaf9b76db4382a96f628fda6ec4e874a2de4ef",
+      "bytes": 8833,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -226,14 +310,14 @@
     },
     {
       "path": "src/views.js",
-      "sha256": "245aeb8d4eef0ab890b4b38872f45d54f82a1f41b186386a7faca4a5a4ceb37e",
-      "bytes": 20553,
+      "sha256": "c904265fc4f59b206a4970c647f30a3192545bfea4f5a7fff00bf1e85934e154",
+      "bytes": 20819,
       "category": "product-source-or-build-manifest"
     },
     {
       "path": "test/unit.test.js",
-      "sha256": "508819cfa926d5770308186b53055f29840db642865e71a7c9d5d6a8b9eb0869",
-      "bytes": 18197,
+      "sha256": "5a73a970f175f4d127221249e400e73b19c730cd72c868f1f9f87421b7038ad6",
+      "bytes": 18365,
       "category": "synthetic-test-source-or-fixture"
     }
   ],
