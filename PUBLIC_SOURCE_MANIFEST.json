@@ -34,8 +34,8 @@
     },
     {
       "path": "Dockerfile",
-      "sha256": "2b794bd9fd3c90c6f78e0d07aaf37bb32d6b1df33d1b73994ae0bb2cbd4e1179",
-      "bytes": 618,
+      "sha256": "d97857c531ad2229cd3b3f0f8191f6074fc898007c17bcdceb5bb0e21cae90a5",
+      "bytes": 734,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -52,8 +52,8 @@
     },
     {
       "path": "README.md",
-      "sha256": "3bd284f5de666c40c90cfd6397a0df1c6b496b15d2cd5530a2f2ed1f0e5ee954",
-      "bytes": 9792,
+      "sha256": "821f6d8b5daa6806140cad16460eb6ca7259f22e0c505d8cc79ae277cfe566a3",
+      "bytes": 10905,
       "category": "public-documentation"
     },
     {
@@ -75,6 +75,24 @@
       "category": "reviewed-product-asset"
     },
     {
+      "path": "assets/fonts/NotoSans-Regular.ttf",
+      "sha256": "478c558ea716033cd60c03438f628dfa75694dcf6b5f6d505a2f05fd2b4f3823",
+      "bytes": 621572,
+      "category": "reviewed-product-asset"
+    },
+    {
+      "path": "assets/fonts/NotoSans-SemiBold.ttf",
+      "sha256": "a4e91fd530ac2b4ef5367240144ff37d7d65d66cf76f2e9a2187b93c676f92d0",
+      "bytes": 625052,
+      "category": "reviewed-product-asset"
+    },
+    {
+      "path": "assets/fonts/OFL-NotoSans.txt",
+      "sha256": "cee9892f9f0cc8fe882c9e9537ee6a89621d86ee7ceaf70b02e2b2b1c25c061a",
+      "bytes": 4396,
+      "category": "reviewed-product-asset"
+    },
+    {
       "path": "assets/fonts/OFL.txt",
       "sha256": "72de68e5954f4fdd24702292ef5a32f003ca960ec9330dc86e5eefb5dffb9b22",
       "bytes": 4389,
@@ -88,13 +106,13 @@
     },
     {
       "path": "package-lock.json",
-      "sha256": "13e407ae9d68f3971e3e8d00b1dea7e9c511c62c6c6914d5833b9087217ae34f",
+      "sha256": "dd35100c25d25c33534b7e2439770664a4590cbc003fb8775788d55bb9af09fa",
       "bytes": 27069,
       "category": "product-source-or-build-manifest"
     },
     {
       "path": "package.json",
-      "sha256": "286e92ed655fe53a11abd3888db1aa9e301b4432510acff178a57027b6338579",
+      "sha256": "cc32c23e615e0baa56ac0924fe81f5d47bb75e14343e40ba6f512363faca565b",
       "bytes": 555,
       "category": "product-source-or-build-manifest"
     },
@@ -118,8 +136,8 @@
     },
     {
       "path": "src/cards.js",
-      "sha256": "0d6874ef2130c51fdc84fe9668ca254fdfdbba07f2fd216f034706125325e467",
-      "bytes": 5126,
+      "sha256": "012f1bfe514d07747f9a3a710ce62be518941952b6a22a4462bbbc17d82b409d",
+      "bytes": 13962,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -130,14 +148,14 @@
     },
     {
       "path": "src/i18n.js",
-      "sha256": "63c812cb29ae623e2ca66891c4d2a34a130bac906ae0fef6b9307cb0a6d91067",
-      "bytes": 61496,
+      "sha256": "724ab951c573fd82dd57507b37e1b79f1e5d210d5d7946a0444b8738bdaf9449",
+      "bytes": 74727,
       "category": "product-source-or-build-manifest"
     },
     {
       "path": "src/index.js",
-      "sha256": "9fc0f6e63aa3a1e0c01e1b3de646c444809f9e027a38c875f0f384f8848c81e2",
-      "bytes": 38538,
+      "sha256": "65d8f63d0f11a65763c92dd4f4b033fd10a4bd3c5b452e699ccf68bf64a54f31",
+      "bytes": 42205,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -154,8 +172,8 @@
     },
     {
       "path": "src/panel.js",
-      "sha256": "46fb8571ed484d1a94e2842d1331e189832c42cb9abb8d44b4dfe991bad1a42d",
-      "bytes": 8122,
+      "sha256": "faa97aa3a004e56bd17ae1474bdf2aea97a02d939e4e52fc16f33f921aa05e8f",
+      "bytes": 8278,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -190,14 +208,14 @@
     },
     {
       "path": "src/scheduler.js",
-      "sha256": "65fdc69b5bc9481c65c5914d6f44f380bede365977678100c088a6d6a1307993",
-      "bytes": 5146,
+      "sha256": "33fb99c56fe9b24dd6882597dd09c32c16e71fc78e2de0beb7adf238fce0915e",
+      "bytes": 9232,
       "category": "product-source-or-build-manifest"
     },
     {
       "path": "src/station.js",
-      "sha256": "9c6a031594b151f18b2cd0d5f866912898bb64174e007ab0482119aba945900a",
-      "bytes": 9707,
+      "sha256": "1e0581f8e7464b42fa40cb8cd159a72e9405c3411b7906f98fd68d67581037d3",
+      "bytes": 10876,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -208,14 +226,14 @@
     },
     {
       "path": "src/views.js",
-      "sha256": "edffa256bcd6f895036b63e40bbe1686e3e7df59bd6d6c71c27cb21aef9c3e4f",
-      "bytes": 16018,
+      "sha256": "245aeb8d4eef0ab890b4b38872f45d54f82a1f41b186386a7faca4a5a4ceb37e",
+      "bytes": 20553,
       "category": "product-source-or-build-manifest"
     },
     {
       "path": "test/unit.test.js",
-      "sha256": "637fcd0951b9c7f99b3565ea1ff3010ce340392ebcbaa3d8b6d092c24be2331a",
-      "bytes": 13452,
+      "sha256": "04d9e9845e99e5bcf2d4b3c9995810a843f160c9400b4adec2ac387f5857a48f",
+      "bytes": 16923,
       "category": "synthetic-test-source-or-fixture"
     }
   ],
