@@ -10,8 +10,8 @@
     },
     {
       "path": ".env.example",
-      "sha256": "0c1a1acfb67ffede2565c91ed4d554a05363aa06080af5be950df8044975159e",
-      "bytes": 506,
+      "sha256": "177900ad1b773f108b522850ece74d06c326e4b614efd750680d54c89fe5de98",
+      "bytes": 813,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -52,8 +52,8 @@
     },
     {
       "path": "README.md",
-      "sha256": "6c29ecab91cc049cc3b5495688cdd0f618380b92c57aa72cdde4ff8ed28bb2ac",
-      "bytes": 11072,
+      "sha256": "07c683996aa28c84e6a62df35158f76dd96cb7c1fc3dcbe07c40e4187c261c5b",
+      "bytes": 12967,
       "category": "public-documentation"
     },
     {
@@ -190,14 +190,20 @@
     },
     {
       "path": "src/cards.js",
-      "sha256": "d04eba2a1ec528b7692c1a01d1a2ec87272663a8b1733ccf41ea377e7c07444a",
-      "bytes": 10426,
+      "sha256": "0ba2939c7974821b687010731b09253fffa39c95caf8e3c708704453f9da4a41",
+      "bytes": 13294,
       "category": "product-source-or-build-manifest"
     },
     {
       "path": "src/db.js",
       "sha256": "f09a99a5199e6f058e2f5fbb03067ee103ed0df7093e95a1448ba37618036338",
       "bytes": 2888,
+      "category": "product-source-or-build-manifest"
+    },
+    {
+      "path": "src/footage.js",
+      "sha256": "c6b23174654316e874e8f2321149a49f7d90e42b15ab480289018944c706fd20",
+      "bytes": 4011,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -267,6 +273,12 @@
       "category": "product-source-or-build-manifest"
     },
     {
+      "path": "src/social.js",
+      "sha256": "c3e935b1c364264601a821fad79c26bc4f87cadfe938287e429425b3d53f5199",
+      "bytes": 10391,
+      "category": "product-source-or-build-manifest"
+    },
+    {
       "path": "src/station.js",
       "sha256": "1e0581f8e7464b42fa40cb8cd159a72e9405c3411b7906f98fd68d67581037d3",
       "bytes": 10876,
@@ -279,6 +291,18 @@
       "category": "product-source-or-build-manifest"
     },
     {
+      "path": "src/video-cli.js",
+      "sha256": "45b9a12cb7a32802ebbf804981788fc8740ef44bfbdf4a3196c646fe21bf8e82",
+      "bytes": 1855,
+      "category": "product-source-or-build-manifest"
+    },
+    {
+      "path": "src/video.js",
+      "sha256": "8ee6717333e68da0bbd3a520e51487ef6ea7c16e3d612fa77219893a13970b62",
+      "bytes": 8740,
+      "category": "product-source-or-build-manifest"
+    },
+    {
       "path": "src/views.js",
       "sha256": "c904265fc4f59b206a4970c647f30a3192545bfea4f5a7fff00bf1e85934e154",
       "bytes": 20819,
@@ -288,6 +312,12 @@
       "path": "test/unit.test.js",
       "sha256": "5a73a970f175f4d127221249e400e73b19c730cd72c868f1f9f87421b7038ad6",
       "bytes": 18365,
+      "category": "synthetic-test-source-or-fixture"
+    },
+    {
+      "path": "test/video.test.js",
+      "sha256": "7e6715c5c8251ca26a9df22716bbc66b75d2dfb73626ac8cc31275347578410c",
+      "bytes": 7057,
       "category": "synthetic-test-source-or-fixture"
     }
   ],
