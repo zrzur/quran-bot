@@ -115,3 +115,36 @@ export const SURAHS = [
   ["الفلق", "Al-Falaq"],
   ["الناس", "An-Nas"],
 ];
+
+const LOOKALIKE = { a: "а", c: "с", e: "е", o: "о", p: "р", x: "х", y: "у", A: "А", C: "С", E: "Е", H: "Н", K: "К", M: "М", O: "О", P: "Р", T: "Т", X: "Х", B: "В" };
+
+/** Names from the catalogue: soft hyphens become hyphens, other invisible marks go, Latin starts upper-case */
+export function cleanName(s) {
+  return String(s ?? "")
+    .replace(/­/g, "-")
+    .replace(/[​-‏﻿]/g, "")
+    .replace(/\s+/g, " ")
+    // some Russian names in the catalogue hide Latin look-alikes (Йa Cин): Cyrillic words get Cyrillic letters
+    .replace(/\S*[Ѐ-ӿ]\S*/g, (word) => word.replace(/[aceopxyACEHKMOPTXB]/g, (c) => LOOKALIKE[c]))
+    .replace(/(\S)\(/g, "$1 (")
+    .trim()
+    .replace(/^[a-z]/, (c) => c.toUpperCase());
+}
+/** Some translated names in the catalogue are keyword lists, not names: those are left out */
+export const looksLikeName = (s) => s && s.length <= 80 && (s.match(/,/g) ?? []).length < 3;
+
+// Surah names in the other languages (mp3quran.net /suwar), filled at start-up: lang → [114]
+const LOCAL = {};
+export function setSurahNames(lang, names) {
+  if (Array.isArray(names) && names.length === 114) LOCAL[lang] = names.map(cleanName);
+}
+/** The surah's name in a language: Arabic, the loaded local name, or the Latin transliteration */
+export function localSurahName(n, lang) {
+  const [ar, latin] = SURAHS[n - 1];
+  if (lang === "ar") return ar;
+  return LOCAL[lang]?.[n - 1] || latin;
+}
+/** Every known name of a surah, for search */
+export function allSurahNames(n) {
+  return [...SURAHS[n - 1], ...Object.values(LOCAL).map((names) => names[n - 1])].filter(Boolean);
+}

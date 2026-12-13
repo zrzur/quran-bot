@@ -53,6 +53,19 @@ export class Station {
     this.closing = false;
     this.running = null;
     this.since = null; // when what plays now began
+    this.live = null; // { url, key }: a live broadcast for a while (the Friday prayer), not saved
+  }
+
+  /**
+   * Play a live broadcast instead of the recitation for a while, or stop it (null).
+   * The surah and its position stay saved: the recitation goes on where it stopped.
+   */
+  setLive(live) {
+    if ((this.live?.url ?? null) === (live?.url ?? null)) return;
+    this.live = live;
+    this.log.info(live ? `live broadcast ${live.key} starts` : "live broadcast ends, back to the recitation");
+    this.#changed(false);
+    this.playCtl?.abort();
   }
 
   onChange(fn) {
@@ -213,6 +226,23 @@ export class Station {
           connectDelay = Math.min(connectDelay * 2, 60000);
           continue;
         }
+      }
+
+      // A live broadcast for a while (the Friday prayer from Makkah)
+      if (this.live) {
+        const live = this.live;
+        this.since = Date.now();
+        this.#changed(false);
+        this.playCtl = new AbortController();
+        const result = await playUrl({
+          url: live.url, source: this.source, ffmpeg: this.ffmpeg, signal: this.playCtl.signal,
+          getVolume: () => this.state.volume,
+        });
+        this.playCtl = null;
+        if (result.aborted) continue;
+        if (!result.ok) this.log.error(`live: ${result.error}`);
+        await sleep(3000);
+        continue;
       }
 
       // Live radio: play the stream; when it ends, start it again

@@ -10,8 +10,8 @@
     },
     {
       "path": ".env.example",
-      "sha256": "0c1a1acfb67ffede2565c91ed4d554a05363aa06080af5be950df8044975159e",
-      "bytes": 506,
+      "sha256": "69e0ebaa50503e50ac897ca7b922f493b2a9882bd477611b462377936f81c3b7",
+      "bytes": 1598,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -28,14 +28,14 @@
     },
     {
       "path": ".gitignore",
-      "sha256": "d8b6650fd4358bc08e0fb96505c15acd4cefcce2aa3faefb7fb042db9ce73458",
-      "bytes": 65,
+      "sha256": "48e5ed131f69d107227b186622547385fc16f9dbf9895716133873dc85f0664b",
+      "bytes": 109,
       "category": "product-source-or-build-manifest"
     },
     {
       "path": "Dockerfile",
-      "sha256": "c4c2c0d0a9bd3f9981e2c08245e67b640c4f3ee22c7cdbf4b3081356221d52d7",
-      "bytes": 597,
+      "sha256": "d97857c531ad2229cd3b3f0f8191f6074fc898007c17bcdceb5bb0e21cae90a5",
+      "bytes": 734,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -52,9 +52,129 @@
     },
     {
       "path": "README.md",
-      "sha256": "e934913c162aae8b7233f1d22cf24a721c6f88510ff2f58c8487b5d8acc43998",
-      "bytes": 8876,
+      "sha256": "e804769ff9e57722d24043ecadb64e9379299d022c7e2fa521be2d366080ee7a",
+      "bytes": 18022,
       "category": "public-documentation"
+    },
+    {
+      "path": "assets/cities.json",
+      "sha256": "df125a8b0b2d3ea7fddcb4896035f98f3d328269a9ee74b771cba5e78c42cfc0",
+      "bytes": 954800,
+      "category": "reviewed-product-asset"
+    },
+    {
+      "path": "assets/fonts/Amiri-Bold.ttf",
+      "sha256": "cfccb794268e7d573d857e6d6a67f89cf8a053e8ffd85dfa0c8ec1bb36fc4827",
+      "bytes": 413480,
+      "category": "reviewed-product-asset"
+    },
+    {
+      "path": "assets/fonts/Amiri-Regular.ttf",
+      "sha256": "ab391c4147d054c48976e98322ad0eefe1427aa0e0502a12a4c75d80a70cfcd7",
+      "bytes": 431116,
+      "category": "reviewed-product-asset"
+    },
+    {
+      "path": "assets/fonts/NotoSans-Regular.ttf",
+      "sha256": "478c558ea716033cd60c03438f628dfa75694dcf6b5f6d505a2f05fd2b4f3823",
+      "bytes": 621572,
+      "category": "reviewed-product-asset"
+    },
+    {
+      "path": "assets/fonts/NotoSans-SemiBold.ttf",
+      "sha256": "a4e91fd530ac2b4ef5367240144ff37d7d65d66cf76f2e9a2187b93c676f92d0",
+      "bytes": 625052,
+      "category": "reviewed-product-asset"
+    },
+    {
+      "path": "assets/fonts/NotoSerif-Variable.ttf",
+      "sha256": "4d8e6761424656867019081a1a01336f3cb086982682698714054fc33f782713",
+      "bytes": 1887192,
+      "category": "reviewed-product-asset"
+    },
+    {
+      "path": "assets/fonts/OFL-NotoSans.txt",
+      "sha256": "cee9892f9f0cc8fe882c9e9537ee6a89621d86ee7ceaf70b02e2b2b1c25c061a",
+      "bytes": 4396,
+      "category": "reviewed-product-asset"
+    },
+    {
+      "path": "assets/fonts/OFL-NotoSerif.txt",
+      "sha256": "cee9892f9f0cc8fe882c9e9537ee6a89621d86ee7ceaf70b02e2b2b1c25c061a",
+      "bytes": 4396,
+      "category": "reviewed-product-asset"
+    },
+    {
+      "path": "assets/fonts/OFL-ScheherazadeNew.txt",
+      "sha256": "43a9d664d0d2551f5f446bfa9b7c50416e0bf0966ccfb830c7f2356ca9db6328",
+      "bytes": 4401,
+      "category": "reviewed-product-asset"
+    },
+    {
+      "path": "assets/fonts/OFL.txt",
+      "sha256": "72de68e5954f4fdd24702292ef5a32f003ca960ec9330dc86e5eefb5dffb9b22",
+      "bytes": 4389,
+      "category": "reviewed-product-asset"
+    },
+    {
+      "path": "assets/fonts/ScheherazadeNew-Medium.ttf",
+      "sha256": "060b801307ec55d996d635578fffba0d95169f63e1d0f6061402185eaf4fa6af",
+      "bytes": 582492,
+      "category": "reviewed-product-asset"
+    },
+    {
+      "path": "assets/photos/README.md",
+      "sha256": "078526ff48a75801ab9a6a207a201c89430c44de36ac702be774663db9821294",
+      "bytes": 709,
+      "category": "reviewed-product-asset"
+    },
+    {
+      "path": "assets/photos/dusk.jpg",
+      "sha256": "ec0488299fc15fdd764537861678d8807409fd03c36005a249f08a4ecdf594d5",
+      "bytes": 43181,
+      "category": "reviewed-product-asset"
+    },
+    {
+      "path": "assets/photos/forest.jpg",
+      "sha256": "cd9579c20f95a2122297f0db047ecb19496db4574b2f225abeab4e84052b498a",
+      "bytes": 104218,
+      "category": "reviewed-product-asset"
+    },
+    {
+      "path": "assets/photos/ridges.jpg",
+      "sha256": "8ac310a55bd609679373dddbcaabdb912ee37e5cf0e6291fd92d8d4fa755ba7a",
+      "bytes": 55855,
+      "category": "reviewed-product-asset"
+    },
+    {
+      "path": "assets/photos/rock.jpg",
+      "sha256": "799410a5586fb7df282c63fd1e3b5fc2a9962d237a793dd7505a591f701f868a",
+      "bytes": 47395,
+      "category": "reviewed-product-asset"
+    },
+    {
+      "path": "assets/photos/sea.jpg",
+      "sha256": "debb33436412104a117f3b7650e36cc92e2c3e33c8e7c5cff179bd9c95a2f8ab",
+      "bytes": 49693,
+      "category": "reviewed-product-asset"
+    },
+    {
+      "path": "assets/photos/snownight.jpg",
+      "sha256": "fafdf29ee4dae96db421bf3aa338a66954014e1eec41cda7cb183bcdaaf6f1f3",
+      "bytes": 200235,
+      "category": "reviewed-product-asset"
+    },
+    {
+      "path": "assets/photos/stars.jpg",
+      "sha256": "812cef94209472044212ea2333bc48861fa262b5e1771386d1f0d576512c689e",
+      "bytes": 178843,
+      "category": "reviewed-product-asset"
+    },
+    {
+      "path": "assets/photos/valley.jpg",
+      "sha256": "79961a166574146a5b8549fab71ef6dd4815913440ca53ac512305ab9f6d5297",
+      "bytes": 242938,
+      "category": "reviewed-product-asset"
     },
     {
       "path": "compose.yml",
@@ -63,15 +183,21 @@
       "category": "product-source-or-build-manifest"
     },
     {
+      "path": "docs/SOCIAL-SETUP.md",
+      "sha256": "1235a4e6189ac024ce6ed63de46f4e63c8b846a887710e1a2aa783010b0b119e",
+      "bytes": 5188,
+      "category": "public-documentation"
+    },
+    {
       "path": "package-lock.json",
-      "sha256": "61775aa8b3e2a767b43c900152f1cdabdf01cafe28d96a787f0d85a063cec83c",
-      "bytes": 19028,
+      "sha256": "dd35100c25d25c33534b7e2439770664a4590cbc003fb8775788d55bb9af09fa",
+      "bytes": 27069,
       "category": "product-source-or-build-manifest"
     },
     {
       "path": "package.json",
-      "sha256": "843411a22de32883556b190ff1ef555fbec4e7f09582d8cc99b6155e3d5646f6",
-      "bytes": 516,
+      "sha256": "cc32c23e615e0baa56ac0924fe81f5d47bb75e14343e40ba6f512363faca565b",
+      "bytes": 555,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -81,9 +207,39 @@
       "category": "reviewed-build-and-ci"
     },
     {
+      "path": "scripts/server-art.js",
+      "sha256": "0713964a68f6b6cd156f22c6f4ee67f01fc65fc1879f4a758f9c80a052c6613d",
+      "bytes": 8278,
+      "category": "reviewed-build-and-ci"
+    },
+    {
+      "path": "src/azkar-titles.js",
+      "sha256": "440cfb060244904f2368a5a8fdced88c829a504a4454525d9dc4edc3b46bd5d0",
+      "bytes": 33538,
+      "category": "product-source-or-build-manifest"
+    },
+    {
       "path": "src/azkar.js",
-      "sha256": "19f866a63e750822aaeef2de23af55c798326f77d4d7468a2d95b50e39b82138",
-      "bytes": 4123,
+      "sha256": "a5e9621fb9da53b8705caa4b9a881a5ca63f95d7c856099cef7782a5062238b9",
+      "bytes": 4211,
+      "category": "product-source-or-build-manifest"
+    },
+    {
+      "path": "src/cards.js",
+      "sha256": "3ef9a652cf2c2074224230c086d4b5bd3d9cf6cabd79b9f40983bf4a2b1ed9dd",
+      "bytes": 20117,
+      "category": "product-source-or-build-manifest"
+    },
+    {
+      "path": "src/cities.js",
+      "sha256": "8bdc0580c2b2ac5ceea527f7e9fc4dcd2c81f11c7a9bdfd78527b6c1e1150b31",
+      "bytes": 2721,
+      "category": "product-source-or-build-manifest"
+    },
+    {
+      "path": "src/daily.js",
+      "sha256": "59a6c6e2827bb7650ead2b9195987d85ba9ce45d4de48728b2d7b3f11a2dd635",
+      "bytes": 15048,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -93,15 +249,33 @@
       "category": "product-source-or-build-manifest"
     },
     {
+      "path": "src/footage.js",
+      "sha256": "9cb6351dca252053b4ac6a9400230db44050c531062badeefa872729f71b70fa",
+      "bytes": 8579,
+      "category": "product-source-or-build-manifest"
+    },
+    {
+      "path": "src/home.js",
+      "sha256": "17407f3349aae7ebd8e06c992ea644c05eff8cff1214d1390b673b6b58ab72bb",
+      "bytes": 17266,
+      "category": "product-source-or-build-manifest"
+    },
+    {
       "path": "src/i18n.js",
-      "sha256": "145811561887bc60cc47765198be0711998a97ffcdeea2837854c0a56b0f4fcb",
-      "bytes": 60985,
+      "sha256": "5d8c67067cd251bbbbd555c4daee5ad5fed02ef70908b00b24e04a4ff2f17abb",
+      "bytes": 105864,
       "category": "product-source-or-build-manifest"
     },
     {
       "path": "src/index.js",
-      "sha256": "1f201258f5024e3a788a3ed5b8ddb3e6ed23f468eaedd17c977b08dce19cbdb6",
-      "bytes": 36335,
+      "sha256": "d2ccb89e23e7e8aadd4d7cc447893c8eb60f3a42113854b0bb5446abd649b824",
+      "bytes": 52103,
+      "category": "product-source-or-build-manifest"
+    },
+    {
+      "path": "src/names-meanings.js",
+      "sha256": "7fb0309e160fcc995ad41c91104f94a020605b824b04d50bcd6da8d2fd232f7b",
+      "bytes": 12318,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -112,8 +286,14 @@
     },
     {
       "path": "src/panel.js",
-      "sha256": "b83842f979573f384c08b44ed58b6dd6e7b484ae9096e3c17f6b23f65a600239",
-      "bytes": 8235,
+      "sha256": "95beb973918a4eac1e3e1a6b8c66c4cad739ab04dbf8f21e5157ba2a420782d0",
+      "bytes": 10192,
+      "category": "product-source-or-build-manifest"
+    },
+    {
+      "path": "src/passages.js",
+      "sha256": "8ea9eea1e8355f6ea1d7f74f78e02b163728706484acfc8fc43c00d0ab3c050e",
+      "bytes": 3586,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -124,8 +304,8 @@
     },
     {
       "path": "src/prayer.js",
-      "sha256": "e02a70adb1778b6ee7112a4a32676bdfe9a0becb456355a0d21cb33ef5c9cb14",
-      "bytes": 4283,
+      "sha256": "76c46eb2d989f8a779e3a3d55108b860d4cde3b5ccb6fc36561ea3f7b2f6d2b8",
+      "bytes": 7386,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -142,38 +322,98 @@
     },
     {
       "path": "src/reciters.js",
-      "sha256": "62540945d793d05cc976e940a791a41b07a390e3c35dd736d471b6d3db186dd1",
-      "bytes": 6491,
+      "sha256": "900ba07a6512c78c318916a5c4af0f51db06505ffb8765a5f9eafedf2a987a48",
+      "bytes": 8581,
+      "category": "product-source-or-build-manifest"
+    },
+    {
+      "path": "src/scene.js",
+      "sha256": "cc34741721b3d7e7b95f8854b04399e76e2180c2678e3222d2aa65b1ea38546b",
+      "bytes": 3507,
       "category": "product-source-or-build-manifest"
     },
     {
       "path": "src/scheduler.js",
-      "sha256": "a03ffcf1c81312f8a2ff7fae52991b429378d966a459cd45a814d8c5aecbe240",
-      "bytes": 5043,
+      "sha256": "17110addda40f462c26cafb107ec27c8ea1527ca624dfc6ad1b44ad291dd47de",
+      "bytes": 10639,
+      "category": "product-source-or-build-manifest"
+    },
+    {
+      "path": "src/social.js",
+      "sha256": "f1833d81a0a3592561d60347f3c99766345764c1152a037743d724addb03d213",
+      "bytes": 11080,
       "category": "product-source-or-build-manifest"
     },
     {
       "path": "src/station.js",
-      "sha256": "9c6a031594b151f18b2cd0d5f866912898bb64174e007ab0482119aba945900a",
-      "bytes": 9707,
+      "sha256": "1e0581f8e7464b42fa40cb8cd159a72e9405c3411b7906f98fd68d67581037d3",
+      "bytes": 10876,
+      "category": "product-source-or-build-manifest"
+    },
+    {
+      "path": "src/submissions.js",
+      "sha256": "a545bc29b5c3047f69ddeabfc3e50b0b7d88119ad6b840a960b9df9d6ce48ef5",
+      "bytes": 12424,
       "category": "product-source-or-build-manifest"
     },
     {
       "path": "src/surahs.js",
-      "sha256": "ec0981e99830a3f05e84dca3aaef65bd2c8cdd2bd55262ea71d8a67c88c9635c",
-      "bytes": 3746,
+      "sha256": "527e1b7d8099bfdfc31fbfca22a45508b4769d9263fac8f6edbb2bf57c0eaaf6",
+      "bytes": 5368,
+      "category": "product-source-or-build-manifest"
+    },
+    {
+      "path": "src/video-cli.js",
+      "sha256": "0d39f30ea6e31adbe02bcf6f5ca327e3f273178589d7c90b488f67295cbc889e",
+      "bytes": 2750,
+      "category": "product-source-or-build-manifest"
+    },
+    {
+      "path": "src/video.js",
+      "sha256": "675a68e6125c79654b0242ea8f0e608e19408dc84fb055b32d34ef5691af7e73",
+      "bytes": 11453,
       "category": "product-source-or-build-manifest"
     },
     {
       "path": "src/views.js",
-      "sha256": "c44eead62b2081fb30c2a1e50866bfd4ca77c5163554cbff5cb56aace5b19c86",
-      "bytes": 14391,
+      "sha256": "c904265fc4f59b206a4970c647f30a3192545bfea4f5a7fff00bf1e85934e154",
+      "bytes": 20819,
       "category": "product-source-or-build-manifest"
     },
     {
+      "path": "src/voices.js",
+      "sha256": "f2299360f2dfa803b683e17abf6ad4f1d3904fc7dcade2d45fc2fdb3a4ae45b2",
+      "bytes": 8827,
+      "category": "product-source-or-build-manifest"
+    },
+    {
+      "path": "test/daily.test.js",
+      "sha256": "14120940e1a7e94bd3610ebc298822fb8bd9450dbf8a0ee7e991099c88d2558c",
+      "bytes": 4555,
+      "category": "synthetic-test-source-or-fixture"
+    },
+    {
+      "path": "test/home.test.js",
+      "sha256": "1884082efbbd0811c48cd76e0694b81f1aebfbc6611941fa35e3f079b12ee358",
+      "bytes": 15457,
+      "category": "synthetic-test-source-or-fixture"
+    },
+    {
       "path": "test/unit.test.js",
-      "sha256": "4e122b45f0b5ce20a7edaad6d6e3a10321c20a473ecd8b926dca1b3855dbb655",
-      "bytes": 10771,
+      "sha256": "a5c91f94be25be14fb59bfdfdca590fffda54b777284e1117639714276cfaab8",
+      "bytes": 19274,
+      "category": "synthetic-test-source-or-fixture"
+    },
+    {
+      "path": "test/video.test.js",
+      "sha256": "62791c2fff5c90977f7214c610fa20e125f245e9d7b8f7c2e7fca65027282df6",
+      "bytes": 8857,
+      "category": "synthetic-test-source-or-fixture"
+    },
+    {
+      "path": "test/voices.test.js",
+      "sha256": "0d4b020f29d09d2d32b4f1b0dcbc9271be5d3c05fc8309b8394ee8591d59ad5b",
+      "bytes": 3341,
       "category": "synthetic-test-source-or-fixture"
     }
   ],

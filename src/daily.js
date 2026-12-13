@@ -1,0 +1,306 @@
+// The daily Quran videos (proposal 0039): at set times each day the bot makes a video (a passage
+// from passages.js, the next reciter in turn, nature footage) and then either
+//  - posts it in a Zrzur review channel with Publish / Make another / Skip buttons, and publishes
+//    it on the social accounts only when a reviewer presses Publish (VIDEO_REVIEW_CHANNEL), or
+//  - publishes it at once (VIDEO_AUTO_PUBLISH=true, no review channel).
+// Without either it makes nothing. Its state (the order of the passages, what was made and
+// published, TikTok's latest refresh token) is kept in the bot's database under "_bot".
+import { readFile, rm } from "node:fs/promises";
+import { join } from "node:path";
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle } from "@zrzur/sdk/bot";
+import { caption as videoCaption, makeVideo, VIDEO_RECITERS } from "./video.js";
+import { THEMES } from "./footage.js";
+import { PASSAGES, passageId } from "./passages.js";
+import { publishEverywhere } from "./social.js";
+import { surahName, t } from "./i18n.js";
+
+export const BOT = "_bot";
+const KEY = "videos";
+/** A slot missed (the bot was down) is still run this many minutes late, not later */
+const LATE = 180;
+/** A video waiting for review is dropped after this long */
+const PENDING_DAYS = 3;
+
+/** The settings from the environment (README, "Daily videos") */
+export function videoConfig(env = process.env) {
+  const list = (v) => String(v ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+  const reciters = list(env.VIDEO_RECITERS).filter((r) => VIDEO_RECITERS[r]);
+  return {
+    times: list(env.VIDEO_TIMES ?? "20:00").filter((x) => /^([01]\d|2[0-3]):[0-5]\d$/.test(x)),
+    tz: env.VIDEO_TZ ?? "Asia/Riyadh",
+    review: env.VIDEO_REVIEW_CHANNEL || null,
+    reviewers: list(env.VIDEO_REVIEWERS),
+    auto: env.VIDEO_AUTO_PUBLISH === "true",
+    lang: env.VIDEO_LANG ?? "ar",
+    reciters: reciters.length ? reciters : Object.keys(VIDEO_RECITERS),
+    brand: env.VIDEO_BRAND === "none" ? null : (env.VIDEO_BRAND ?? "zrzur.com"),
+  };
+}
+
+/** The day and the minute of the day in a time zone */
+export function localNow(tz, date = new Date()) {
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+      .formatToParts(date).map((x) => [x.type, x.value]),
+  );
+  return { day: `${p.year}-${p.month}-${p.day}`, minutes: Number(p.hour) * 60 + Number(p.minute) };
+}
+
+/** The slot ("2026-12-13 20:00") due now and not yet run, or null */
+export function dueSlot(times, now, done = []) {
+  for (const time of times) {
+    const [h, m] = time.split(":").map(Number);
+    const late = now.minutes - (h * 60 + m);
+    const slot = `${now.day} ${time}`;
+    if (late >= 0 && late <= LATE && !done.includes(slot)) return slot;
+  }
+  return null;
+}
+
+/** The passages in a shuffled order, the same order until all were used */
+export function shuffled(n, random = Math.random) {
+  const order = Array.from({ length: n }, (_, k) => k);
+  for (let k = n - 1; k > 0; k--) {
+    const j = Math.floor(random() * (k + 1));
+    [order[k], order[j]] = [order[j], order[k]];
+  }
+  return order;
+}
+
+/** The YouTube title of a video */
+export function titleFor(surah, from, to, reciter, lang = "en") {
+  const range = from === to ? `${from}` : `${from}-${to}`;
+  const name = lang === "ar" ? `سورة ${surahName(surah, "ar")}` : `Surah ${surahName(surah, lang)} ${surah}:${range}`;
+  return `${name} · ${VIDEO_RECITERS[reciter]} #Shorts`;
+}
+
+export class DailyVideos {
+  constructor({ client, store, quran, footage, platforms = [], config = videoConfig(), work, log = console, ffmpeg, ffprobe, now = () => new Date(), uiLang = () => "ar", galleries = () => [] }) {
+    // galleries: the videos rooms of the servers that have the whole Quran setup (/setup server)
+    Object.assign(this, { client, store, quran, footage, platforms, config, work, log, ffmpeg, ffprobe, now, uiLang, galleries });
+    this.busy = false;
+    this.timer = null;
+  }
+
+  /** On when it can do something with what it makes */
+  get enabled() {
+    return this.config.times.length > 0 && Boolean(this.config.review || (this.config.auto && (this.platforms.length || this.galleries().length)));
+  }
+
+  get state() {
+    return this.store.get(BOT, KEY, null) ?? { order: [], pos: 0, reciter: 0, done: [], pending: {}, history: [] };
+  }
+
+  save(state) {
+    this.store.set(BOT, KEY, state);
+  }
+
+  start(everyMs = 60_000) {
+    if (!this.enabled) {
+      this.log.info?.("daily videos: off (set VIDEO_REVIEW_CHANNEL, or VIDEO_AUTO_PUBLISH=true with a platform)");
+      return;
+    }
+    this.log.info?.(`daily videos: ${this.config.times.join(", ")} ${this.config.tz}, ${this.config.review ? `review in ${this.config.review}` : "published at once"}, on ${this.platforms.map((p) => p.name).join(", ") || "no platform yet"}`);
+    this.timer = setInterval(() => void this.tick(), everyMs);
+    setTimeout(() => void this.tick(), 20_000);
+  }
+
+  stop() {
+    clearInterval(this.timer);
+  }
+
+  async tick() {
+    if (this.busy) return;
+    const state = this.state;
+    const slot = dueSlot(this.config.times, localNow(this.config.tz, this.now()), state.done);
+    if (!slot) return this.#expire(state);
+    // marked before the work, so a failing video does not run again and again
+    state.done = [...state.done, slot].slice(-30);
+    this.save(state);
+    await this.run(slot);
+  }
+
+  /** Make one video and send it for review or publish it. @returns the entry */
+  async run(reason = "by hand") {
+    if (this.busy) return null;
+    this.busy = true;
+    try {
+      const entry = await this.#make(reason);
+      if (this.config.review) await this.#ask(entry);
+      else if (this.config.auto) await this.publish(entry.id);
+      return entry;
+    } catch (error) {
+      this.log.error?.(`daily video (${reason}): ${error.stack ?? error.message}`);
+      return null;
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  async #make(reason) {
+    const state = this.state;
+    if (!state.order?.length || state.pos >= state.order.length) Object.assign(state, { order: shuffled(PASSAGES.length), pos: 0 });
+    const [surah, from, to] = PASSAGES[state.order[state.pos] % PASSAGES.length];
+    let reciter = this.config.reciters[state.reciter % this.config.reciters.length];
+    state.pos += 1;
+    state.reciter += 1;
+    this.save(state);
+
+    const theme = THEMES[Math.floor(Math.random() * THEMES.length)];
+    // clips a reviewer turned down are never taken again
+    for (const key of state.rejected ?? []) this.footage.used?.add(key);
+    const bg = await this.footage.pick({ theme, minSeconds: 8 });
+    const id = `${Date.now().toString(36)}`;
+    const out = join(this.work, `quran-${id}.mp4`);
+    const make = (who) => makeVideo({
+      quran: this.quran, surah, from, to, reciter: who, background: bg.file, still: bg.still, lang: this.config.lang,
+      brand: this.config.brand, work: join(this.work, `parts-${id}`), out, maxSeconds: 90,
+      ffmpeg: this.ffmpeg, ffprobe: this.ffprobe, log: this.log,
+    });
+    let made = await make(reciter);
+    // a slow (mujawwad) recitation too long for the whole passage: a quicker one, not a cut passage
+    if (made.to < to && reciter !== "ar.alafasy") {
+      this.log.info?.(`daily video: ${passageId([surah, from, to])} too long with ${reciter}, made with ar.alafasy`);
+      reciter = "ar.alafasy";
+      made = await make(reciter);
+    }
+    await rm(join(this.work, `parts-${id}`), { recursive: true, force: true });
+    if (made.to < to) this.log.warn?.(`daily video: ${passageId([surah, from, to])} cut at ayah ${made.to} (too long)`);
+    const caption = [made.caption, bg.credit, "zrzur.com"].filter(Boolean).join("\n");
+    const entry = {
+      id, file: out, surah, from, to: made.to, reciter, seconds: made.seconds, theme: bg.theme, credit: bg.credit, clip: bg.key ?? null,
+      caption, title: titleFor(surah, from, made.to, reciter, this.config.lang), made: Date.now(), reason,
+    };
+    const next = this.state;
+    next.pending = { ...next.pending, [id]: entry };
+    this.save(next);
+    this.log.info?.(`daily video ${id}: ${passageId([surah, from, made.to])}, ${VIDEO_RECITERS[reciter]}, ${made.seconds.toFixed(1)} s, ${bg.credit ?? bg.theme}`);
+    return entry;
+  }
+
+  /** The review message: the video, its caption, the buttons */
+  async #ask(entry) {
+    const data = await readFile(entry.file);
+    const lang = this.uiLang();
+    const rooms = this.galleries().length;
+    const where = [...(rooms ? [`Zrzur ×${rooms}`] : []), ...this.platforms.map((p) => p.name)].join(", ") || t("vidNoPlatform", lang);
+    const row = new ActionRowBuilder().addComponents(
+      new ButtonBuilder().setCustomId(`video:publish:${entry.id}`).setLabel(t("vidPublish", lang, { where })).setStyle(ButtonStyle.Success).setDisabled(!this.platforms.length && !rooms),
+      new ButtonBuilder().setCustomId(`video:again:${entry.id}`).setLabel(t("vidAnother", lang)).setStyle(ButtonStyle.Secondary),
+      new ButtonBuilder().setCustomId(`video:skip:${entry.id}`).setLabel(t("vidSkip", lang)).setStyle(ButtonStyle.Danger),
+    );
+    const sent = await this.client.messages.send(this.config.review, {
+      content: `**${t("vidToday", lang)}** · ${passageId([entry.surah, entry.from, entry.to])} · ${VIDEO_RECITERS[entry.reciter]} · ${entry.seconds.toFixed(0)} s\n\n${entry.caption}`,
+      files: [{ name: `quran-${entry.surah}-${entry.from}.mp4`, data }],
+      components: [row],
+    });
+    const state = this.state;
+    if (state.pending[entry.id]) state.pending[entry.id].message = sent?._id ?? null;
+    this.save(state);
+  }
+
+  /** Publish a made video everywhere. @returns the results per platform */
+  async publish(id) {
+    const state = this.state;
+    const entry = state.pending[id];
+    if (!entry) return null;
+    delete state.pending[id];
+    this.save(state);
+    const results = await publishEverywhere(this.platforms, { file: entry.file, caption: entry.caption, title: entry.title, tags: ["Quran", "القرآن", "Islam", "تلاوة"] });
+    // and in every server with the whole Quran setup, in its videos room
+    const rooms = this.galleries();
+    if (rooms.length) {
+      const data = await readFile(entry.file);
+      let ok = 0;
+      for (const item of rooms) {
+        // a room is an id, or { channel, lang } in a server with a room per language
+        const room = item?.channel ?? item;
+        const text = item?.lang && item.lang !== "ar" ? videoCaption(this.quran, entry.surah, entry.from, entry.to, entry.reciter, item.lang) : entry.caption;
+        try {
+          await this.client.messages.send(room, { content: text.split("\n#")[0].trim(), files: [{ name: `quran-${entry.surah}-${entry.from}.mp4`, data }] });
+          ok += 1;
+        } catch (error) {
+          this.log.warn?.(`daily video ${id}: room ${room}: ${error.message}`);
+        }
+      }
+      results.unshift(ok ? { platform: "Zrzur", ok: true, id: `${ok}/${rooms.length}`, url: `${ok}/${rooms.length} servers` } : { platform: "Zrzur", ok: false, error: "no videos room took it" });
+    }
+    for (const r of results) {
+      if (r.ok) this.log.info?.(`daily video ${id}: on ${r.platform} ${r.url ?? r.id}${r.privacy ? ` (${r.privacy})` : ""}`);
+      else this.log.error?.(`daily video ${id}: ${r.platform} failed: ${r.error}`);
+    }
+    const after = this.state;
+    after.history = [...(after.history ?? []), { id, passage: passageId([entry.surah, entry.from, entry.to]), reciter: entry.reciter, at: Date.now(), results }].slice(-200);
+    this.save(after);
+    // a failed platform keeps the file for a retry by hand; otherwise it goes
+    if (results.every((r) => r.ok)) await rm(entry.file, { force: true });
+    return results;
+  }
+
+  async skip(id) {
+    const state = this.state;
+    const entry = state.pending[id];
+    if (!entry) return false;
+    delete state.pending[id];
+    this.save(state);
+    await rm(entry.file, { force: true });
+    return true;
+  }
+
+  /** May this person press the review buttons? The listed reviewers, or the reviewer role, or Manage Channel */
+  mayReview(i, canManage) {
+    if (this.config.reviewers.length) return this.config.reviewers.includes(i.user?.id);
+    const roles = i.member?.roles ?? [];
+    return Boolean(this.config.reviewRole && [...(roles.cache?.keys?.() ?? roles)].includes(this.config.reviewRole)) || canManage(i);
+  }
+
+  /** The review buttons: video:publish|again|skip:<id> */
+  async onButton(i, canManage) {
+    const [, action, id] = String(i.customId).split(":");
+    const lang = this.uiLang();
+    if (!this.mayReview(i, canManage)) return i.reply({ content: t("vidReviewersOnly", lang), ephemeral: true });
+    const entry = this.state.pending[id];
+    const who = `<@${i.user.id}>`;
+    if (!entry) return i.update({ components: [], content: `${i.message?.content ?? ""}\n\n_${t("vidGone", lang)}_` });
+    if (action === "skip") {
+      await this.skip(id);
+      return i.update({ components: [], content: `${i.message?.content ?? ""}\n\n**${t("vidSkipped", lang, { user: who })}**` });
+    }
+    if (action === "again") {
+      // the footage was the likely reason: never again
+      if (entry.clip != null) {
+        const state = this.state;
+        state.rejected = [...new Set([...(state.rejected ?? []), entry.clip])].slice(-500);
+        this.save(state);
+      }
+      await this.skip(id);
+      await i.update({ components: [], content: `${i.message?.content ?? ""}\n\n**${t("vidMaking", lang, { user: who })}**` });
+      void this.run("another");
+      return;
+    }
+    if (action === "publish") {
+      await i.update({ components: [], content: `${i.message?.content ?? ""}\n\n**${t("vidPublishing", lang, { user: who })}**` });
+      const results = (await this.publish(id)) ?? [];
+      const lines = results.map((r) => (r.ok ? `✓ ${r.platform}: ${r.url ?? r.id}${r.privacy === "SELF_ONLY" ? ` (${t("vidPrivate", lang)})` : ""}` : `✗ ${r.platform}: ${r.error.slice(0, 200)}`));
+      await this.client.messages.send(this.config.review, { content: lines.join("\n") || t("vidNoPlatform", lang), replyTo: entry.message ? [{ id: entry.message }] : undefined }).catch((error) => this.log.warn?.(`daily video report: ${error.message}`));
+    }
+  }
+
+  /** Videos left waiting for review too long go */
+  async #expire(state) {
+    const old = Object.values(state.pending ?? {}).filter((e) => Date.now() - e.made > PENDING_DAYS * 86_400_000);
+    for (const e of old) await this.skip(e.id);
+  }
+
+  /** For /video status */
+  summary() {
+    const s = this.state;
+    const last = (s.history ?? []).at(-1);
+    return {
+      enabled: this.enabled, times: this.config.times, tz: this.config.tz, review: this.config.review, auto: this.config.auto,
+      platforms: this.platforms.map((p) => p.name), waiting: Object.keys(s.pending ?? {}).length,
+      published: (s.history ?? []).length, last, left: Math.max(0, (s.order?.length ?? PASSAGES.length) - (s.pos ?? 0)),
+    };
+  }
+}
+

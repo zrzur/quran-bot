@@ -4,3 +4,6 @@ data/
 *.log
 .local-test.json
 test/local-*.mjs
+
+# local preview and test scripts
+*.tmp.mjs

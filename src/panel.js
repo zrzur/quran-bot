@@ -14,14 +14,17 @@ const btn = (id, label, style = ButtonStyle.Secondary, disabled = false) =>
 const row = (...items) => new ActionRowBuilder().addComponents(...items);
 const idOf = (message) => message?._id ?? message?.id;
 
-/** The panel message for a server's station, in a language */
+/** The panel message for a server's station, in a language (text only: no image on the panel) */
 export function panelView({ station, quran, lang, everyone, serverId, appUrl }) {
   const s = station?.state ?? {};
   const playing = !!(s.enabled && s.channelId);
   const embed = new EmbedBuilder().setTitle(t("panelTitle", lang)).setColor(playing ? COLOR : GOLD);
 
+  const live = playing && station.live;
   if (!playing) {
     embed.setDescription(t("stopped", lang));
+  } else if (live) {
+    embed.setDescription(`## ${t("khutbahLive", lang)}\n${t("khutbahSource", lang)}`);
   } else if (s.radio) {
     embed.setDescription(`## ${radioLabel(s.radio, lang)}\n${t("modeRadio", lang)}`);
   } else {
@@ -32,12 +35,11 @@ export function panelView({ station, quran, lang, everyone, serverId, appUrl }) 
         ayahs: surah.ayahs, place: t(surah.revelationType, lang), juz: quran.info(s.surah, 1).juz, n: s.surah,
       }));
     }
-    if (station.since) lines.push(t("panelSince", lang, { time: `<t:${Math.floor(station.since / 1000)}:R>` }));
     embed.setDescription(lines.join("\n"));
   }
 
   const fields = [];
-  if (playing && !s.radio) {
+  if (playing && !s.radio && !live) {
     fields.push({ name: t("panelReciter", lang), value: reciterName(station.currentReciter, lang), inline: true });
     const next = s.surah >= 114 ? (s.loop ? 1 : null) : s.surah + 1;
     if (next) fields.push({ name: t("panelUpNext", lang), value: surahName(next, lang), inline: true });
@@ -121,8 +123,9 @@ export class Panels {
    * @param stationFor (serverId, create) => Station
    * @param langOf     (serverId) => language of the server's posts
    */
-  constructor({ client, store, quran, stationFor, langOf, appUrl, log = console }) {
-    Object.assign(this, { client, store, quran, stationFor, langOf, appUrl, log });
+  constructor({ client, store, quran, stationFor, langOf, appUrl, log = console, stationOf = null }) {
+    // stationOf (serverId, lang): the station a language's panel shows (its own room's), or null
+    Object.assign(this, { client, store, quran, stationFor, langOf, appUrl, log, stationOf });
     this.timers = new Map();
     this.busy = new Map(); // serverId → promise of the edit running now
   }
@@ -131,19 +134,46 @@ export class Panels {
     return this.store.get(serverId, "panel");
   }
 
-  view(serverId) {
+  /** The other languages' panels of a server: [{ channel, message, lang, everyone }] */
+  extra(serverId) {
+    return this.store.get(serverId, "panelx", []) ?? [];
+  }
+
+  /** Post a panel in another language (a server with a room per language) and pin it */
+  async postExtra(serverId, channelId, lang, everyone = true) {
+    const others = this.extra(serverId).filter((p) => p.channel !== channelId);
+    const message = await this.client.send(channelId, this.view(serverId, lang));
+    this.store.set(serverId, "panelx", [...others, { channel: channelId, message: idOf(message), lang, everyone }]);
+    await this.client.messages.pin(channelId, idOf(message)).catch((error) => this.log.warn(`[${serverId}] could not pin the ${lang} panel: ${error.message}`));
+    return message;
+  }
+
+  view(serverId, lang = null) {
     const cfg = this.config(serverId) ?? {};
     return panelView({
-      station: this.stationFor(serverId, false), quran: this.quran, lang: this.langOf(serverId),
+      station: (lang && this.stationOf?.(serverId, lang)) || this.stationFor(serverId, false), quran: this.quran, lang: lang ?? this.langOf(serverId),
       everyone: !!cfg.everyone, serverId, appUrl: this.appUrl,
     });
   }
 
+  /** The panel message (async: callers await it) */
+  async message(serverId) {
+    return this.view(serverId);
+  }
+
   /** Post the panel in a channel (the old one, if any, is left alone) and pin it */
   async post(serverId, channelId, everyone = false) {
-    this.store.set(serverId, "panel", { channel: channelId, message: null, everyone });
-    const message = await this.client.send(channelId, this.view(serverId));
-    this.store.patch(serverId, "panel", { message: idOf(message) });
+    // the view reads `everyone` from the settings; the old message stays known until the new one is out
+    const before = this.config(serverId);
+    this.store.set(serverId, "panel", { ...before, channel: channelId, everyone });
+    let message;
+    try {
+      message = await this.client.send(channelId, await this.message(serverId));
+    } catch (error) {
+      if (before) this.store.set(serverId, "panel", before);
+      throw error;
+    }
+    this.store.set(serverId, "panel", { channel: channelId, message: idOf(message), everyone });
     try {
       await this.client.messages.pin(channelId, idOf(message));
     } catch (error) {
@@ -160,6 +190,7 @@ export class Panels {
   }
 
   async refresh(serverId) {
+    clearTimeout(this.timers.get(serverId)); // this edit covers a scheduled one
     const previous = this.busy.get(serverId) ?? Promise.resolve();
     const run = previous.then(() => this.#refresh(serverId)).catch((error) => {
       this.log.warn(`[${serverId}] panel: ${error.message}`);
@@ -169,11 +200,19 @@ export class Panels {
   }
 
   async #refresh(serverId) {
+    for (const p of this.extra(serverId)) {
+      try {
+        await this.client.editMessage(p.channel, p.message, this.view(serverId, p.lang));
+      } catch (error) {
+        this.log.warn(`[${serverId}] ${p.lang} panel edit failed (${error.message}); posting it again`);
+        await this.postExtra(serverId, p.channel, p.lang, p.everyone).catch(() => {});
+      }
+    }
     const cfg = this.config(serverId);
     if (!cfg?.channel) return;
     if (cfg.message) {
       try {
-        await this.client.editMessage(cfg.channel, cfg.message, this.view(serverId));
+        await this.client.editMessage(cfg.channel, cfg.message, await this.message(serverId));
         return;
       } catch (error) {
         // deleted, or the channel is gone: post a new one below

@@ -1,0 +1,150 @@
+// Nature footage for the Quran videos (proposal 0039): free stock clips from Coverr, Pexels and
+// Pixabay, searched by theme, without people where the search can tell, never AI-made. Each needs
+// a free API key (COVERR_API_KEY, PEXELS_API_KEY, PIXABAY_API_KEY). Without them, or when nothing
+// fits, the videos use the bot's photos. Coverr asks that its videos be credited: the caption
+// names it (see credit).
+// Not YouTube, TikTok or Instagram: their terms forbid taking videos, which belong to their makers.
+import { createWriteStream } from "node:fs";
+import { mkdir, stat } from "node:fs/promises";
+import { join } from "node:path";
+import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
+import { PHOTOS } from "./cards.js";
+
+/** Calm nature only: mountains, forests, sea, sky; never people, cities or animals */
+export const THEMES = [
+  "misty mountains", "mountain lake", "foggy forest", "pine forest aerial", "calm sea sunset",
+  "ocean waves slow", "clouds over mountains", "waterfall forest", "desert dunes", "starry night sky",
+  "green valley", "snowy mountains", "river in forest", "sunrise over mountains",
+];
+// people, anything man-made (a pool, a fountain, a city, a road) and animals
+const PEOPLE = new RegExp(`\\b(${[
+  "person", "people", "man", "men", "woman", "women", "girl", "boy", "child", "kids?", "couple", "hikers?", "tourists?", "walking", "selfie", "crowd", "face",
+  "pool", "fountain", "building", "architecture", "city", "urban", "street", "road", "cars?", "house", "hotel", "interior", "bridge", "boat",
+  "ski", "skiing", "fences?", "net", "ropes?", "poles?", "cables?", "wires?", "lift", "tents?", "cabin", "signs?", "window", "train", "plane", "green screen",
+  "dog", "cat", "horse", "cow", "bird", "animal",
+].join("|")})\\b`, "i");
+
+/** Pick the best file of a Pexels video: portrait HD (1080 wide or less), the smallest that is sharp */
+export function bestFile(video) {
+  const files = (video.video_files ?? []).filter((f) => f.file_type === "video/mp4" && f.width && f.height);
+  const portrait = files.filter((f) => f.height > f.width && f.width >= 720 && f.width <= 1440);
+  const pool = portrait.length ? portrait : files.filter((f) => f.width >= 1280 && f.width <= 2560);
+  return pool.sort((a, b) => Math.abs(a.width - 1080) - Math.abs(b.width - 1080))[0] ?? null;
+}
+
+/** A Pixabay hit's best file: the size nearest 1920 wide (landscape, cropped to portrait later) */
+export function pixabayFile(hit) {
+  const files = Object.values(hit.videos ?? {}).filter((f) => f?.url && f.width >= 1280);
+  return files.sort((a, b) => Math.abs(a.width - 1920) - Math.abs(b.width - 1920))[0] ?? null;
+}
+
+/** A suitable clip from Pixabay hits, or null */
+export function pickPixabay(hits, { minSeconds = 10, avoid = new Set() } = {}) {
+  const fits = hits.filter((h) => h.duration >= minSeconds && !avoid.has(`pixabay-${h.id}`) && !PEOPLE.test(h.tags ?? "") && pixabayFile(h));
+  return fits[Math.floor(Math.random() * fits.length)] ?? null;
+}
+
+/** A suitable clip from Coverr hits, or null */
+export function pickCoverr(hits, { minSeconds = 10, avoid = new Set() } = {}) {
+  const fits = hits.filter((h) =>
+    h.duration >= minSeconds && !avoid.has(`coverr-${h.id}`) && h.urls?.mp4 && !h.is_ai_generated && !h.is_premium &&
+    !PEOPLE.test(`${h.title ?? ""} ${h.description ?? ""} ${(h.tags ?? []).join(" ")}`));
+  // the sharpest first: a portrait clip, or a large landscape one cropped to portrait
+  const best = fits.filter((h) => h.is_vertical || (h.max_height ?? 0) >= 1080);
+  const pool = best.length ? best : fits;
+  return pool[Math.floor(Math.random() * pool.length)] ?? null;
+}
+
+/** A suitable clip from a Pexels search result, or null */
+export function pickVideo(videos, { minSeconds = 10, avoid = new Set() } = {}) {
+  const fits = videos.filter((v) =>
+    v.duration >= minSeconds && !avoid.has(v.id) && !PEOPLE.test(`${v.url ?? ""} ${v.user?.name ?? ""}`) && bestFile(v));
+  return fits[Math.floor(Math.random() * fits.length)] ?? null;
+}
+
+export class Footage {
+  constructor({
+    apiKey = process.env.PEXELS_API_KEY, pixabayKey = process.env.PIXABAY_API_KEY, coverrKey = process.env.COVERR_API_KEY,
+    dir, assets, fetchImpl = fetch, log = console,
+  }) {
+    Object.assign(this, { apiKey, pixabayKey, coverrKey, dir, assets, fetch: fetchImpl, log });
+    this.used = new Set(); // clips already used in this run
+  }
+
+  /**
+   * A background for a video: { file, still, credit }.
+   * @param minSeconds  the clip loops if it is shorter than the video; shorter than this looks cut
+   */
+  async pick({ theme = THEMES[Math.floor(Math.random() * THEMES.length)], minSeconds = 10 } = {}) {
+    // the sources in a random order, so the videos do not all look alike
+    const sources = [
+      this.coverrKey && (() => this.#coverr(theme, minSeconds)),
+      this.apiKey && (() => this.#pexels(theme, minSeconds)),
+      this.pixabayKey && (() => this.#pixabay(theme, minSeconds)),
+    ].filter(Boolean).sort(() => Math.random() - 0.5);
+    for (const source of sources) {
+      try {
+        const clip = await source();
+        if (clip) return clip;
+      } catch (error) {
+        this.log.warn?.(`footage: ${error.message}`);
+      }
+    }
+    const name = PHOTOS[Math.floor(Math.random() * PHOTOS.length)];
+    return { file: join(this.assets, "photos", `${name}.jpg`), still: true, credit: null, theme: name };
+  }
+
+  async #download(url, file) {
+    await mkdir(this.dir, { recursive: true });
+    if (await stat(file).then((s) => s.size > 0, () => false)) return;
+    const body = await this.fetch(url);
+    if (!body.ok) throw new Error(`footage file: HTTP ${body.status}`);
+    await pipeline(Readable.fromWeb(body.body), createWriteStream(file));
+  }
+
+  async #coverr(theme, minSeconds) {
+    const search = async (vertical) => {
+      const filter = vertical ? "is_vertical:true,-is_ai_generated:true" : "-is_ai_generated:true";
+      const url = `https://api.coverr.co/videos?query=${encodeURIComponent(theme)}&urls=true&page_size=50&filter=${encodeURIComponent(filter)}`;
+      const res = await this.fetch(url, { headers: { "x-api-key": this.coverrKey } });
+      if (!res.ok) throw new Error(`Coverr search: HTTP ${res.status}`);
+      return (await res.json()).hits ?? [];
+    };
+    // portrait clips first; landscape ones are cropped
+    const hit = pickCoverr(await search(true), { minSeconds, avoid: this.used }) ?? pickCoverr(await search(false), { minSeconds, avoid: this.used });
+    if (!hit) return null;
+    this.used.add(`coverr-${hit.id}`);
+    const file = join(this.dir, `coverr-${hit.id}.mp4`);
+    await this.#download(hit.urls.mp4, file);
+    // counted as a download, as Coverr asks when the file is fetched by the app
+    await this.fetch(`https://api.coverr.co/videos/${hit.id}/stats/downloads`, { method: "PATCH", headers: { "x-api-key": this.coverrKey } }).catch(() => {});
+    return { file, still: false, credit: "Video: Coverr (coverr.co)", theme, id: hit.id, key: `coverr-${hit.id}`, title: hit.title };
+  }
+
+  async #pixabay(theme, minSeconds) {
+    const url = `https://pixabay.com/api/videos/?key=${encodeURIComponent(this.pixabayKey)}&q=${encodeURIComponent(theme)}&video_type=film&safesearch=true&per_page=50`;
+    const res = await this.fetch(url);
+    if (!res.ok) throw new Error(`Pixabay search: HTTP ${res.status}`);
+    const hit = pickPixabay((await res.json()).hits ?? [], { minSeconds, avoid: this.used });
+    if (!hit) return null;
+    this.used.add(`pixabay-${hit.id}`);
+    const best = pixabayFile(hit);
+    const file = join(this.dir, `pixabay-${hit.id}-${best.width}.mp4`);
+    await this.#download(best.url, file);
+    return { file, still: false, credit: `Video: ${hit.user ?? "Pixabay"} (Pixabay)`, theme, id: hit.id, key: `pixabay-${hit.id}` };
+  }
+
+  async #pexels(theme, minSeconds) {
+    const url = `https://api.pexels.com/videos/search?query=${encodeURIComponent(theme)}&orientation=portrait&size=medium&per_page=40`;
+    const res = await this.fetch(url, { headers: { Authorization: this.apiKey } });
+    if (!res.ok) throw new Error(`Pexels search: HTTP ${res.status}`);
+    const video = pickVideo((await res.json()).videos ?? [], { minSeconds, avoid: this.used });
+    if (!video) return null;
+    this.used.add(video.id);
+    const best = bestFile(video);
+    const file = join(this.dir, `pexels-${video.id}-${best.width}.mp4`);
+    await this.#download(best.link, file);
+    return { file, still: false, credit: `Video: ${video.user?.name ?? "Pexels"} (Pexels)`, theme, id: video.id, key: video.id };
+  }
+}
