@@ -120,7 +120,7 @@ export function ffmpegArgs({ background, still, clipSeconds = null, shade, texts
   args.push(
     "-filter_complex", filters.join(";"),
     "-map", "[vout]", "-map", "[aout]",
-    "-c:v", "libx264", "-preset", "slow", "-crf", "17", "-maxrate", "14M", "-bufsize", "28M", "-profile:v", "high", "-level", "4.2",
+    "-c:v", "libx264", "-preset", "slow", "-crf", "17", "-maxrate", "8M", "-bufsize", "16M", "-profile:v", "high", "-level", "4.2",
     "-pix_fmt", "yuv420p", "-r", String(FPS), "-g", String(FPS * 2), "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
     "-c:a", "aac", "-b:a", "192k", "-ac", "2",
     "-movflags", "+faststart", "-t", total.toFixed(2), out,
