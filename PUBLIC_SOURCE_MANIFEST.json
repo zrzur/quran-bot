@@ -34,8 +34,8 @@
     },
     {
       "path": "Dockerfile",
-      "sha256": "c4c2c0d0a9bd3f9981e2c08245e67b640c4f3ee22c7cdbf4b3081356221d52d7",
-      "bytes": 597,
+      "sha256": "2b794bd9fd3c90c6f78e0d07aaf37bb32d6b1df33d1b73994ae0bb2cbd4e1179",
+      "bytes": 618,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -52,9 +52,33 @@
     },
     {
       "path": "README.md",
-      "sha256": "e934913c162aae8b7233f1d22cf24a721c6f88510ff2f58c8487b5d8acc43998",
-      "bytes": 8876,
+      "sha256": "3bd284f5de666c40c90cfd6397a0df1c6b496b15d2cd5530a2f2ed1f0e5ee954",
+      "bytes": 9792,
       "category": "public-documentation"
+    },
+    {
+      "path": "assets/fonts/Amiri-Bold.ttf",
+      "sha256": "cfccb794268e7d573d857e6d6a67f89cf8a053e8ffd85dfa0c8ec1bb36fc4827",
+      "bytes": 413480,
+      "category": "reviewed-product-asset"
+    },
+    {
+      "path": "assets/fonts/Amiri-Regular.ttf",
+      "sha256": "ab391c4147d054c48976e98322ad0eefe1427aa0e0502a12a4c75d80a70cfcd7",
+      "bytes": 431116,
+      "category": "reviewed-product-asset"
+    },
+    {
+      "path": "assets/fonts/AmiriQuran-Regular.ttf",
+      "sha256": "e2a47644762d16bdfb6d33e0d8db8c6ff30beae84150ef5a705316bbd829455c",
+      "bytes": 136920,
+      "category": "reviewed-product-asset"
+    },
+    {
+      "path": "assets/fonts/OFL.txt",
+      "sha256": "72de68e5954f4fdd24702292ef5a32f003ca960ec9330dc86e5eefb5dffb9b22",
+      "bytes": 4389,
+      "category": "reviewed-product-asset"
     },
     {
       "path": "compose.yml",
@@ -64,14 +88,14 @@
     },
     {
       "path": "package-lock.json",
-      "sha256": "61775aa8b3e2a767b43c900152f1cdabdf01cafe28d96a787f0d85a063cec83c",
-      "bytes": 19028,
+      "sha256": "13e407ae9d68f3971e3e8d00b1dea7e9c511c62c6c6914d5833b9087217ae34f",
+      "bytes": 27069,
       "category": "product-source-or-build-manifest"
     },
     {
       "path": "package.json",
-      "sha256": "843411a22de32883556b190ff1ef555fbec4e7f09582d8cc99b6155e3d5646f6",
-      "bytes": 516,
+      "sha256": "286e92ed655fe53a11abd3888db1aa9e301b4432510acff178a57027b6338579",
+      "bytes": 555,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -81,9 +105,21 @@
       "category": "reviewed-build-and-ci"
     },
     {
+      "path": "src/azkar-titles.js",
+      "sha256": "440cfb060244904f2368a5a8fdced88c829a504a4454525d9dc4edc3b46bd5d0",
+      "bytes": 33538,
+      "category": "product-source-or-build-manifest"
+    },
+    {
       "path": "src/azkar.js",
-      "sha256": "19f866a63e750822aaeef2de23af55c798326f77d4d7468a2d95b50e39b82138",
-      "bytes": 4123,
+      "sha256": "a5e9621fb9da53b8705caa4b9a881a5ca63f95d7c856099cef7782a5062238b9",
+      "bytes": 4211,
+      "category": "product-source-or-build-manifest"
+    },
+    {
+      "path": "src/cards.js",
+      "sha256": "0d6874ef2130c51fdc84fe9668ca254fdfdbba07f2fd216f034706125325e467",
+      "bytes": 5126,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -94,14 +130,20 @@
     },
     {
       "path": "src/i18n.js",
-      "sha256": "145811561887bc60cc47765198be0711998a97ffcdeea2837854c0a56b0f4fcb",
-      "bytes": 60985,
+      "sha256": "63c812cb29ae623e2ca66891c4d2a34a130bac906ae0fef6b9307cb0a6d91067",
+      "bytes": 61496,
       "category": "product-source-or-build-manifest"
     },
     {
       "path": "src/index.js",
-      "sha256": "1f201258f5024e3a788a3ed5b8ddb3e6ed23f468eaedd17c977b08dce19cbdb6",
-      "bytes": 36335,
+      "sha256": "9fc0f6e63aa3a1e0c01e1b3de646c444809f9e027a38c875f0f384f8848c81e2",
+      "bytes": 38538,
+      "category": "product-source-or-build-manifest"
+    },
+    {
+      "path": "src/names-meanings.js",
+      "sha256": "7fb0309e160fcc995ad41c91104f94a020605b824b04d50bcd6da8d2fd232f7b",
+      "bytes": 12318,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -112,8 +154,8 @@
     },
     {
       "path": "src/panel.js",
-      "sha256": "b83842f979573f384c08b44ed58b6dd6e7b484ae9096e3c17f6b23f65a600239",
-      "bytes": 8235,
+      "sha256": "46fb8571ed484d1a94e2842d1331e189832c42cb9abb8d44b4dfe991bad1a42d",
+      "bytes": 8122,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -124,8 +166,8 @@
     },
     {
       "path": "src/prayer.js",
-      "sha256": "e02a70adb1778b6ee7112a4a32676bdfe9a0becb456355a0d21cb33ef5c9cb14",
-      "bytes": 4283,
+      "sha256": "76c46eb2d989f8a779e3a3d55108b860d4cde3b5ccb6fc36561ea3f7b2f6d2b8",
+      "bytes": 7386,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -142,14 +184,14 @@
     },
     {
       "path": "src/reciters.js",
-      "sha256": "62540945d793d05cc976e940a791a41b07a390e3c35dd736d471b6d3db186dd1",
-      "bytes": 6491,
+      "sha256": "900ba07a6512c78c318916a5c4af0f51db06505ffb8765a5f9eafedf2a987a48",
+      "bytes": 8581,
       "category": "product-source-or-build-manifest"
     },
     {
       "path": "src/scheduler.js",
-      "sha256": "a03ffcf1c81312f8a2ff7fae52991b429378d966a459cd45a814d8c5aecbe240",
-      "bytes": 5043,
+      "sha256": "65fdc69b5bc9481c65c5914d6f44f380bede365977678100c088a6d6a1307993",
+      "bytes": 5146,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -160,20 +202,20 @@
     },
     {
       "path": "src/surahs.js",
-      "sha256": "ec0981e99830a3f05e84dca3aaef65bd2c8cdd2bd55262ea71d8a67c88c9635c",
-      "bytes": 3746,
+      "sha256": "527e1b7d8099bfdfc31fbfca22a45508b4769d9263fac8f6edbb2bf57c0eaaf6",
+      "bytes": 5368,
       "category": "product-source-or-build-manifest"
     },
     {
       "path": "src/views.js",
-      "sha256": "c44eead62b2081fb30c2a1e50866bfd4ca77c5163554cbff5cb56aace5b19c86",
-      "bytes": 14391,
+      "sha256": "edffa256bcd6f895036b63e40bbe1686e3e7df59bd6d6c71c27cb21aef9c3e4f",
+      "bytes": 16018,
       "category": "product-source-or-build-manifest"
     },
     {
       "path": "test/unit.test.js",
-      "sha256": "4e122b45f0b5ce20a7edaad6d6e3a10321c20a473ecd8b926dca1b3855dbb655",
-      "bytes": 10771,
+      "sha256": "637fcd0951b9c7f99b3565ea1ff3010ce340392ebcbaa3d8b6d092c24be2331a",
+      "bytes": 13452,
       "category": "synthetic-test-source-or-fixture"
     }
   ],
