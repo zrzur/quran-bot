@@ -10,8 +10,8 @@
     },
     {
       "path": ".env.example",
-      "sha256": "f6f1f7a3ecca04a8207fe7787776264c7e0a23d30bd8fda0e2e0fb5b0ab03bfc",
-      "bytes": 413,
+      "sha256": "0c1a1acfb67ffede2565c91ed4d554a05363aa06080af5be950df8044975159e",
+      "bytes": 506,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -52,8 +52,8 @@
     },
     {
       "path": "README.md",
-      "sha256": "f8d633f76d10f7a030a6ad4c05d9f4a3cff4b8db8b8c14d717312fc665b2973a",
-      "bytes": 7748,
+      "sha256": "e934913c162aae8b7233f1d22cf24a721c6f88510ff2f58c8487b5d8acc43998",
+      "bytes": 8876,
       "category": "public-documentation"
     },
     {
@@ -70,7 +70,7 @@
     },
     {
       "path": "package.json",
-      "sha256": "d2e74313e90b0518cbb2ab0d8d710801d9c7b5593d775643c34cafcbda684b7b",
+      "sha256": "843411a22de32883556b190ff1ef555fbec4e7f09582d8cc99b6155e3d5646f6",
       "bytes": 516,
       "category": "product-source-or-build-manifest"
     },
@@ -94,20 +94,26 @@
     },
     {
       "path": "src/i18n.js",
-      "sha256": "15a929d594627592e361fa4c197c197a1a71f08b518e2abe94245e57d4c35f84",
-      "bytes": 51269,
+      "sha256": "145811561887bc60cc47765198be0711998a97ffcdeea2837854c0a56b0f4fcb",
+      "bytes": 60985,
       "category": "product-source-or-build-manifest"
     },
     {
       "path": "src/index.js",
-      "sha256": "a372fa36cbde8be90ce0561779346f8f84884820256cd879ed3ce1666a34807f",
-      "bytes": 30253,
+      "sha256": "1f201258f5024e3a788a3ed5b8ddb3e6ed23f468eaedd17c977b08dce19cbdb6",
+      "bytes": 36335,
       "category": "product-source-or-build-manifest"
     },
     {
       "path": "src/names.js",
       "sha256": "ea5788f7b6906aa3dee0e4c3fc14d46f95376cc2531da61ba8a1f7beec33a965",
       "bytes": 999,
+      "category": "product-source-or-build-manifest"
+    },
+    {
+      "path": "src/panel.js",
+      "sha256": "b83842f979573f384c08b44ed58b6dd6e7b484ae9096e3c17f6b23f65a600239",
+      "bytes": 8235,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -148,8 +154,8 @@
     },
     {
       "path": "src/station.js",
-      "sha256": "c01f0bca89cc14f950580d1ebf930acf722fb8c6d8f93981cde699f563386a0b",
-      "bytes": 9510,
+      "sha256": "9c6a031594b151f18b2cd0d5f866912898bb64174e007ab0482119aba945900a",
+      "bytes": 9707,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -166,8 +172,8 @@
     },
     {
       "path": "test/unit.test.js",
-      "sha256": "a88bf5739371a7126e36aba65a99d7777cd50f0ba948fb9d73b75edf50c571f0",
-      "bytes": 8749,
+      "sha256": "4e122b45f0b5ce20a7edaad6d6e3a10321c20a473ecd8b926dca1b3855dbb655",
+      "bytes": 10771,
       "category": "synthetic-test-source-or-fixture"
     }
   ],
