@@ -211,6 +211,8 @@ const M = {
   feat_jumuah: ["Friday", "الجمعة", "Freitag", "Vendredi", "Viernes", "Пятница", "主麻日"],
 
   // ---- Quran videos: the daily one and the ones people send -------------------------------------
+  vidSetHeader: ["Today's set: {n} videos to post on TikTok, Instagram and Facebook, at {times}", "مجموعة اليوم: {n} فيديوهات للنشر على تيك توك وإنستغرام وفيسبوك، في {times}", "Das heutige Set: {n} Videos für TikTok, Instagram und Facebook, um {times}", "La série du jour : {n} vidéos à publier sur TikTok, Instagram et Facebook, à {times}", "La serie de hoy: {n} vídeos para publicar en TikTok, Instagram y Facebook, a las {times}", "Подборка на сегодня: {n} видео для TikTok, Instagram и Facebook, в {times}", "今日合集：{n} 个视频，在 {times} 发布到 TikTok、Instagram 和 Facebook"],
+  vidSetItem: ["{n} of {of} · post at {time}", "{n} من {of} · انشره الساعة {time}", "{n} von {of} · posten um {time}", "{n} sur {of} · à publier à {time}", "{n} de {of} · publicar a las {time}", "{n} из {of} · опубликовать в {time}", "第 {n}/{of} 个 · {time} 发布"],
   vidToday: ["Quran video for today", "فيديو القرآن لليوم", "Koran-Video für heute", "Vidéo du Coran du jour", "Vídeo del Corán de hoy", "Видео Корана на сегодня", "今日古兰经视频"],
   vidPublish: ["Publish ({where})", "انشر ({where})", "Veröffentlichen ({where})", "Publier ({where})", "Publicar ({where})", "Опубликовать ({where})", "发布（{where}）"],
   vidNoPlatform: ["no platform set yet", "لم تُضبط أي منصة بعد", "noch keine Plattform eingerichtet", "aucune plateforme configurée", "ninguna plataforma configurada", "платформы ещё не настроены", "尚未设置平台"],

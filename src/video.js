@@ -226,6 +226,24 @@ const short = (text, max) => (text.length <= max ? text : `${text.slice(0, text.
 
 const arabicDigits = (n) => String(n).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[d]);
 
+/**
+ * The same post for each platform, ready to copy (Maher, 2026-12-14: one set a day for TikTok,
+ * Instagram and Facebook). TikTok: short, a few searchable tags; Instagram: the full caption
+ * and at most five tags (its limit); Facebook: the ayah and the reference, few tags.
+ */
+export function platformCaptions(quran, surah, from, to, reciter, lang = "ar") {
+  const words = quran.text(surah, from).replace(/^۞\s*/, "").split(" ");
+  const short = `﴿${words.slice(0, 7).join(" ")}${words.length > 7 ? " …" : ""}﴾`;
+  const ref = `سورة ${surahName(surah, "ar")} ${arabicDigits(from)}${from === to ? "" : `–${arabicDigits(to)}`}`;
+  const meaning = lang !== "ar" ? quran.translation(lang, surah, from)?.text : null;
+  const plain = (text) => text.split("\n#")[0].trim();
+  return {
+    tiktok: [short, ref, "", "#قرآن #القرآن_الكريم #تلاوة #quran #islam"].join("\n"),
+    instagram: [plain(caption(quran, surah, from, to, reciter, lang)), "", "#قرآن #القرآن_الكريم #تلاوة #quran #islam"].join("\n"),
+    facebook: [`﴿${quran.text(surah, from).replace(/^۞\s*/, "")}${from === to ? "" : " …"}﴾`, `${ref} · ${VIDEO_RECITERS[reciter]}`, ...(meaning ? ["", typeset(meaning)] : []), "", "#القرآن_الكريم #Quran"].join("\n"),
+  };
+}
+
 /** A post's text: the passage, the reciter, the meaning's first words, a few hashtags */
 export function caption(quran, surah, from, to, reciter, lang = "en") {
   const range = from === to ? `${from}` : `${from}-${to}`;
