@@ -10,8 +10,8 @@
     },
     {
       "path": ".env.example",
-      "sha256": "f4523e155cffc099ff9e34d0b32b4687203d42218a878ba61fe1dc4ca94a6a58",
-      "bytes": 591,
+      "sha256": "f6f1f7a3ecca04a8207fe7787776264c7e0a23d30bd8fda0e2e0fb5b0ab03bfc",
+      "bytes": 413,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -34,8 +34,8 @@
     },
     {
       "path": "Dockerfile",
-      "sha256": "54ac086d92105df7cd2dbdba66d42c5aedc127038a7a5c3a1a667a7f95422c5a",
-      "bytes": 559,
+      "sha256": "c4c2c0d0a9bd3f9981e2c08245e67b640c4f3ee22c7cdbf4b3081356221d52d7",
+      "bytes": 597,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -52,8 +52,8 @@
     },
     {
       "path": "README.md",
-      "sha256": "15c1717a516e44d12da019632ad9df523b3e5937027705edd6691954c8093270",
-      "bytes": 4111,
+      "sha256": "f8d633f76d10f7a030a6ad4c05d9f4a3cff4b8db8b8c14d717312fc665b2973a",
+      "bytes": 7748,
       "category": "public-documentation"
     },
     {
@@ -70,8 +70,8 @@
     },
     {
       "path": "package.json",
-      "sha256": "1065e70f5f35b6515ba9d2649360aed3f1391316585837f9caca9e3128ec6456",
-      "bytes": 474,
+      "sha256": "d2e74313e90b0518cbb2ab0d8d710801d9c7b5593d775643c34cafcbda684b7b",
+      "bytes": 516,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -81,15 +81,33 @@
       "category": "reviewed-build-and-ci"
     },
     {
+      "path": "src/azkar.js",
+      "sha256": "19f866a63e750822aaeef2de23af55c798326f77d4d7468a2d95b50e39b82138",
+      "bytes": 4123,
+      "category": "product-source-or-build-manifest"
+    },
+    {
+      "path": "src/db.js",
+      "sha256": "f09a99a5199e6f058e2f5fbb03067ee103ed0df7093e95a1448ba37618036338",
+      "bytes": 2888,
+      "category": "product-source-or-build-manifest"
+    },
+    {
       "path": "src/i18n.js",
-      "sha256": "4a33d2fd5ff9138176152e9b82752502f5098ce27dcca2e65b7180ab39ad758e",
-      "bytes": 10871,
+      "sha256": "15a929d594627592e361fa4c197c197a1a71f08b518e2abe94245e57d4c35f84",
+      "bytes": 51269,
       "category": "product-source-or-build-manifest"
     },
     {
       "path": "src/index.js",
-      "sha256": "7c2728f9679e60354483638dbe28ef0c67cdbcbce3786bece1500723058ace2b",
-      "bytes": 7563,
+      "sha256": "a372fa36cbde8be90ce0561779346f8f84884820256cd879ed3ce1666a34807f",
+      "bytes": 30253,
+      "category": "product-source-or-build-manifest"
+    },
+    {
+      "path": "src/names.js",
+      "sha256": "ea5788f7b6906aa3dee0e4c3fc14d46f95376cc2531da61ba8a1f7beec33a965",
+      "bytes": 999,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -99,15 +117,39 @@
       "category": "product-source-or-build-manifest"
     },
     {
+      "path": "src/prayer.js",
+      "sha256": "e02a70adb1778b6ee7112a4a32676bdfe9a0becb456355a0d21cb33ef5c9cb14",
+      "bytes": 4283,
+      "category": "product-source-or-build-manifest"
+    },
+    {
+      "path": "src/quiz.js",
+      "sha256": "d614167aec277f6c2bfea860baf2466da2f7e8195147b4cbafc872ce85665b7b",
+      "bytes": 7741,
+      "category": "product-source-or-build-manifest"
+    },
+    {
+      "path": "src/quran.js",
+      "sha256": "21269d49336c9352e8bcba9f0622e3e4032667094b6293eaf9c65320e8e53c1f",
+      "bytes": 9241,
+      "category": "product-source-or-build-manifest"
+    },
+    {
       "path": "src/reciters.js",
-      "sha256": "97c9fd71ecd36e4d98a4a80eb86d154a633cd411c567692028d4eb753bd73675",
-      "bytes": 1546,
+      "sha256": "62540945d793d05cc976e940a791a41b07a390e3c35dd736d471b6d3db186dd1",
+      "bytes": 6491,
+      "category": "product-source-or-build-manifest"
+    },
+    {
+      "path": "src/scheduler.js",
+      "sha256": "a03ffcf1c81312f8a2ff7fae52991b429378d966a459cd45a814d8c5aecbe240",
+      "bytes": 5043,
       "category": "product-source-or-build-manifest"
     },
     {
       "path": "src/station.js",
-      "sha256": "7407a8d09ac36cc3627163e57bc01453dfacc2fc53c7da2d093fc190465b40bb",
-      "bytes": 8275,
+      "sha256": "c01f0bca89cc14f950580d1ebf930acf722fb8c6d8f93981cde699f563386a0b",
+      "bytes": 9510,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -117,9 +159,15 @@
       "category": "product-source-or-build-manifest"
     },
     {
+      "path": "src/views.js",
+      "sha256": "c44eead62b2081fb30c2a1e50866bfd4ca77c5163554cbff5cb56aace5b19c86",
+      "bytes": 14391,
+      "category": "product-source-or-build-manifest"
+    },
+    {
       "path": "test/unit.test.js",
-      "sha256": "e12be13e18eeb5c288af98111c309ee80808d9cff0481d8aa19fd15fb633c236",
-      "bytes": 1647,
+      "sha256": "a88bf5739371a7126e36aba65a99d7777cd50f0ba948fb9d73b75edf50c571f0",
+      "bytes": 8749,
       "category": "synthetic-test-source-or-fixture"
     }
   ],
