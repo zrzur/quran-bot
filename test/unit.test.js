@@ -22,6 +22,8 @@ test("surah urls and rotation", () => {
 test("114 surahs, seven languages everywhere", () => {
   assert.equal(SURAHS.length, 114);
   assert.equal(surahName(1, "ar"), "الفاتحة");
+  assert.equal(surahName(36, "en"), "Ya-Sin");
+  for (const [ar, latin] of SURAHS) assert.doesNotMatch(ar + latin, /[­​-‏⁠﻿]/);
   for (const [k, v] of Object.entries(CMD)) assert.equal(v.length, 7, k);
   for (const lang of LANGS) assert.ok(t("now", lang, { surah: "x", n: 1, reciter: "y", value: 80 }).includes("x"));
   assert.equal(Object.keys(localizations("quran")).length, 6);

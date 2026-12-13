@@ -175,6 +175,10 @@ try {
   const channel = await client.rest.get(`/channels/${CHANNEL_ID}`);
   serverId = channel.server ?? null;
   if (!channel.voice) log.warn(`channel ${CHANNEL_ID} does not look like a voice channel`);
+  else if (channel.voice.stage)
+    log.warn(`channel ${CHANNEL_ID} is a stage: only speakers may talk there, so the bot is heard only after a moderator makes it a speaker. A normal voice channel is simpler.`);
+  else if (channel.voice.maker)
+    log.warn(`channel ${CHANNEL_ID} makes a new room for whoever joins it; pick a normal voice channel instead`);
 } catch (error) {
   log.warn(`could not read channel ${CHANNEL_ID}: ${error.message}`);
 }

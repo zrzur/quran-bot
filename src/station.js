@@ -177,7 +177,11 @@ export class Station {
           await this.#connect();
           connectDelay = 2000;
         } catch (error) {
-          this.log.error(`could not join voice (retry in ${connectDelay / 1000}s): ${error.message ?? error}`);
+          const message = String(error?.message ?? error);
+          const hint = /NOT_ALLOWED/.test(message)
+            ? " (the bot may not speak in this channel: check Speak, a server mute, or a stage where it is not a speaker)"
+            : "";
+          this.log.error(`could not join voice (retry in ${connectDelay / 1000}s): ${message}${hint}`);
           await this.#disconnect();
           await sleep(connectDelay);
           connectDelay = Math.min(connectDelay * 2, 60000);

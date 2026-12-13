@@ -43,7 +43,8 @@ What moderators choose is saved in `/data/state.json` and survives restarts.
 1. In the Zrzur developer portal, create a bot and copy its token.
 2. Invite the bot to your server. It needs **View Channel**, **Connect** and **Speak** in
    the voice channel.
-3. Copy the voice channel's ID.
+3. Copy the voice channel's ID. Use a normal voice channel: on a stage only speakers are
+   heard, and a "room maker" channel makes a new room for whoever joins.
 4. On a machine that is always on (a VPS):
 
    ```sh
