@@ -52,9 +52,15 @@
     },
     {
       "path": "README.md",
-      "sha256": "4248da7ec1e19f603c6de27c849df851aa4e33f7d8d00dd0d9e127fd0e07c017",
-      "bytes": 16178,
+      "sha256": "a4e05d295695138bfd4524dc57f7e221cad4f57effc79e5f86aee37bb3e5e8b2",
+      "bytes": 16578,
       "category": "public-documentation"
+    },
+    {
+      "path": "assets/cities.json",
+      "sha256": "df125a8b0b2d3ea7fddcb4896035f98f3d328269a9ee74b771cba5e78c42cfc0",
+      "bytes": 954800,
+      "category": "reviewed-product-asset"
     },
     {
       "path": "assets/fonts/Amiri-Bold.ttf",
@@ -219,6 +225,12 @@
       "category": "product-source-or-build-manifest"
     },
     {
+      "path": "src/cities.js",
+      "sha256": "8bdc0580c2b2ac5ceea527f7e9fc4dcd2c81f11c7a9bdfd78527b6c1e1150b31",
+      "bytes": 2721,
+      "category": "product-source-or-build-manifest"
+    },
+    {
       "path": "src/daily.js",
       "sha256": "86c913f27db86465bda61a789d4495f1415afefb34e3c60d69440703d10e6cf8",
       "bytes": 14743,
@@ -244,14 +256,14 @@
     },
     {
       "path": "src/i18n.js",
-      "sha256": "740ab2f91b74bd96b6c18b9ed07a21ff10180ff8ef04c8a55a1bc6e9b163b6ca",
-      "bytes": 97442,
+      "sha256": "65cd1c2c2ddf97fe2ed612dce6ba753ddb33e6a8e2bfc37e08abb0048f849141",
+      "bytes": 97469,
       "category": "product-source-or-build-manifest"
     },
     {
       "path": "src/index.js",
-      "sha256": "8818a074c077f0e166ab4da1952fcfd595dbf696fc678a61c5bc9f588e5a23a2",
-      "bytes": 45807,
+      "sha256": "af43376df36be9de32a8303d2b167147b96ceb609f78041bec25242b6dd50e92",
+      "bytes": 46173,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -274,8 +286,8 @@
     },
     {
       "path": "src/passages.js",
-      "sha256": "7f312c3be697e3e6ecb89b494306068a5c15c9ffd9d981f80e0fa95208985435",
-      "bytes": 2682,
+      "sha256": "8ea9eea1e8355f6ea1d7f74f78e02b163728706484acfc8fc43c00d0ab3c050e",
+      "bytes": 3586,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -309,6 +321,12 @@
       "category": "product-source-or-build-manifest"
     },
     {
+      "path": "src/scene.js",
+      "sha256": "cc34741721b3d7e7b95f8854b04399e76e2180c2678e3222d2aa65b1ea38546b",
+      "bytes": 3507,
+      "category": "product-source-or-build-manifest"
+    },
+    {
       "path": "src/scheduler.js",
       "sha256": "33fb99c56fe9b24dd6882597dd09c32c16e71fc78e2de0beb7adf238fce0915e",
       "bytes": 9232,
@@ -328,8 +346,8 @@
     },
     {
       "path": "src/submissions.js",
-      "sha256": "4d4891c373971d374f098ba8bb026277901d85f5b9b574e7aa53940dd862a0f1",
-      "bytes": 10934,
+      "sha256": "d9c6902b09503289eef8cdad59e2ab959ef7cbfbeb1c0eb7b56d62940753bc69",
+      "bytes": 11938,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -346,8 +364,8 @@
     },
     {
       "path": "src/video.js",
-      "sha256": "d862301b3a2be135d778a9dd0ccb1818d3e98b83ed2a960dc7e191151b64323a",
-      "bytes": 11431,
+      "sha256": "675a68e6125c79654b0242ea8f0e608e19408dc84fb055b32d34ef5691af7e73",
+      "bytes": 11453,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -364,8 +382,8 @@
     },
     {
       "path": "test/home.test.js",
-      "sha256": "37a9e39e5a4cac26a5b4a293c903b9d9cb4883de237a9746653ee0b2f29515b8",
-      "bytes": 8380,
+      "sha256": "4c6edff38b1441d00224eafe5f5019fd223f18508aec4d45040bcf9d652a87df",
+      "bytes": 9188,
       "category": "synthetic-test-source-or-fixture"
     },
     {
