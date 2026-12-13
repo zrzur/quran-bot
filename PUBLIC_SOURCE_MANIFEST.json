@@ -28,8 +28,8 @@
     },
     {
       "path": ".gitignore",
-      "sha256": "d8b6650fd4358bc08e0fb96505c15acd4cefcce2aa3faefb7fb042db9ce73458",
-      "bytes": 65,
+      "sha256": "48e5ed131f69d107227b186622547385fc16f9dbf9895716133873dc85f0664b",
+      "bytes": 109,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -171,40 +171,10 @@
       "category": "product-source-or-build-manifest"
     },
     {
-      "path": "photo.tmp.mjs",
-      "sha256": "8c01a411ca0c8caae6132842bf8d9b11daaeb37a05ea553c340f8dd416ccd8a2",
-      "bytes": 4909,
-      "category": "product-source-or-build-manifest"
-    },
-    {
-      "path": "psheet.tmp.mjs",
-      "sha256": "e6b13107e3933e6848ae160b8044517cd952333831ff80f97fe31357319f2f27",
-      "bytes": 988,
-      "category": "product-source-or-build-manifest"
-    },
-    {
-      "path": "samples.tmp.mjs",
-      "sha256": "600d9791d32b43642ad6e0cc8c8393fa934959473e4439578ef968c6ddd965db",
-      "bytes": 4211,
-      "category": "product-source-or-build-manifest"
-    },
-    {
       "path": "scripts/publication_guard.py",
       "sha256": "013233534001c5179b26e7cad6b389d3badcddf9cd8fa5ce4d1f79d9cddb9a3e",
       "bytes": 6663,
       "category": "reviewed-build-and-ci"
-    },
-    {
-      "path": "sheet.tmp.mjs",
-      "sha256": "9348b74e35449b1cc5877b2632a2aa77d12a13bd6f35e500b49219f9edd589d5",
-      "bytes": 1176,
-      "category": "product-source-or-build-manifest"
-    },
-    {
-      "path": "sky.tmp.mjs",
-      "sha256": "b58ae04abe59b575f0cc3cf1e3bd845e306bf020f23bc4fdadd83ce5f1d8baaa",
-      "bytes": 3589,
-      "category": "product-source-or-build-manifest"
     },
     {
       "path": "src/azkar-titles.js",
