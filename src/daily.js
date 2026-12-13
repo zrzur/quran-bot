@@ -9,7 +9,7 @@ import { readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle } from "@zrzur/sdk/bot";
 import { caption as videoCaption, makeVideo, VIDEO_RECITERS } from "./video.js";
-import { THEMES } from "./footage.js";
+import { NIGHT_THEMES, THEMES } from "./footage.js";
 import { PASSAGES, passageId } from "./passages.js";
 import { publishEverywhere } from "./social.js";
 import { surahName, t } from "./i18n.js";
@@ -144,16 +144,20 @@ export class DailyVideos {
     let reciter = this.config.reciters[state.reciter % this.config.reciters.length];
     state.pos += 1;
     state.reciter += 1;
+    // every other video in the night style: rain or snow at night, a few small words at a time
+    const style = (state.made ?? 0) % 2 === 1 ? "night" : "day";
+    state.made = (state.made ?? 0) + 1;
     this.save(state);
 
-    const theme = THEMES[Math.floor(Math.random() * THEMES.length)];
+    const themes = style === "night" ? NIGHT_THEMES : THEMES;
+    const theme = themes[Math.floor(Math.random() * themes.length)];
     // clips a reviewer turned down are never taken again
     for (const key of state.rejected ?? []) this.footage.used?.add(key);
     const bg = await this.footage.pick({ theme, minSeconds: 8 });
     const id = `${Date.now().toString(36)}`;
     const out = join(this.work, `quran-${id}.mp4`);
     const make = (who) => makeVideo({
-      quran: this.quran, surah, from, to, reciter: who, background: bg.file, still: bg.still, lang: this.config.lang,
+      quran: this.quran, surah, from, to, reciter: who, background: bg.file, still: bg.still, lang: this.config.lang, style: bg.still ? "day" : style,
       brand: this.config.brand, work: join(this.work, `parts-${id}`), out, maxSeconds: 90,
       ffmpeg: this.ffmpeg, ffprobe: this.ffprobe, log: this.log,
     });
@@ -168,7 +172,7 @@ export class DailyVideos {
     if (made.to < to) this.log.warn?.(`daily video: ${passageId([surah, from, to])} cut at ayah ${made.to} (too long)`);
     const caption = [made.caption, bg.credit, "zrzur.com"].filter(Boolean).join("\n");
     const entry = {
-      id, file: out, surah, from, to: made.to, reciter, seconds: made.seconds, theme: bg.theme, credit: bg.credit, clip: bg.key ?? null,
+      id, file: out, surah, from, to: made.to, reciter, style: made.style, seconds: made.seconds, theme: bg.theme, credit: bg.credit, clip: bg.key ?? null,
       caption, title: titleFor(surah, from, made.to, reciter, this.config.lang), made: Date.now(), reason,
     };
     const next = this.state;

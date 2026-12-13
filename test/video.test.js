@@ -146,3 +146,14 @@ test("publishing: YouTube, TikTok and Instagram requests", async () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("night footage: a lamp or a car may be in it, people and animals never", async () => {
+  const { pickCoverr, NIGHT_THEMES } = await import("../src/footage.js");
+  const hit = (id, title, tags) => ({ id, duration: 20, urls: { mp4: "u" }, title, tags, max_height: 1080 });
+  const woman = hit("w", "Brunette woman smoking outside in the rain", ["umbrella"]);
+  const lamp = hit("l", "Snowfall under a street lamp", ["snow", "night", "lamp", "car"]);
+  assert.equal(pickCoverr([woman], { night: true }), null);
+  assert.equal(pickCoverr([lamp], { night: true })?.id, "l");
+  assert.equal(pickCoverr([lamp]), null); // the day style keeps out anything man-made
+  assert.ok(NIGHT_THEMES.length >= 6);
+});
