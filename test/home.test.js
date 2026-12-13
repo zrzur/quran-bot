@@ -108,7 +108,8 @@ test("two languages: rooms per language, language roles, buttons, mirrored posts
   assert.ok(!client.calls.some((c) => c[0] === "perm" && c[1] === en.ayat && c[2] === home.langRoles.ar));
   // the start room: one button per language
   const chooser = client.calls.find((c) => c[0] === "send" && c[1] === home.shared.start);
-  assert.deepEqual(chooser[2].components[0].components.map((b) => b.custom_id), ["lang:ar", "lang:en"]);
+  const row = JSON.parse(JSON.stringify(chooser[2].components[0]));
+  assert.deepEqual(row.components.map((b) => b.custom_id), ["lang:ar", "lang:en"]);
   // the other language gets the posts, the panel, its inbox and gallery
   assert.deepEqual(store.get("M", "mirrors"), [{ lang: "en", channels: en }]);
   assert.equal(store.get("M", "chanlang")[en.inbox], "en");

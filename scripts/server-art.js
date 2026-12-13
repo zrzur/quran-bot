@@ -1,5 +1,6 @@
 // The Quran server's icon and banner (Maher, 2026-12-13), drawn here so they can be made again:
 //   node scripts/server-art.js <out dir>   → icon.png (1024²) and banner.png (1600×900)
+//   node scripts/server-art.js --apply <server id> ["name"]   → set them on the server
 // Deep green and gold like the bot's cards; the star is the eight-pointed Rub el Hizb, no crosses.
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -145,7 +146,24 @@ export function banner(w = 1600, h = 900) {
   return c.toBuffer("image/png");
 }
 
-if (process.argv[1]?.endsWith("server-art.js")) {
+/**
+ * Put the name, icon and banner on a server, as the bot (it needs Manage Server there):
+ *   ZRZUR_BOT_TOKEN=… node scripts/server-art.js --apply <server id> ["name"]
+ */
+async function apply(server, name) {
+  const { Client } = await import("@zrzur/sdk/bot");
+  const client = new Client({ token: process.env.ZRZUR_BOT_TOKEN, apiUrl: process.env.ZRZUR_API_URL });
+  const api = client.servers.rest;
+  const iconId = await api.uploadFile("icons", icon(), "icon.png", "image/png");
+  const bannerId = await api.uploadFile("banners", banner(), "banner.png", "image/png");
+  await api.req("patch", `/servers/${server}`, { name, icon: iconId, banner: bannerId });
+  console.log(`server ${server}: name, icon and banner set`);
+}
+
+if (process.argv[2] === "--apply") {
+  await apply(process.argv[3], process.argv[4] ?? "القرآن الكريم | Holy Quran");
+  process.exit(0);
+} else if (process.argv[1]?.endsWith("server-art.js")) {
   const out = process.argv[2] ?? ".";
   await mkdir(out, { recursive: true });
   await writeFile(join(out, "icon.png"), icon());

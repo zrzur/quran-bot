@@ -7,7 +7,7 @@
 // Arabic people in Arabic"): a member picks a language with a button in the start room, gets
 // that language's role, and sees that language's rooms only; every post, panel, video reply and
 // command answer there is in that language. The recitation room is shared.
-import { Permissions } from "@zrzur/sdk/bot";
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, Permissions } from "@zrzur/sdk/bot";
 import { LANGS, t } from "./i18n.js";
 
 const P = Permissions;
@@ -259,10 +259,11 @@ export async function buildHome({
 export function chooserMessage(langs) {
   return {
     content: langs.map((l) => t("homeChoose", l)).join("\n\n"),
-    components: [{
-      type: 1,
-      components: langs.map((l) => ({ type: 2, style: 1, custom_id: `lang:${l}`, label: t("langName", l) })),
-    }],
+    components: [
+      new ActionRowBuilder().addComponents(
+        ...langs.map((l) => new ButtonBuilder().setCustomId(`lang:${l}`).setLabel(t("langName", l)).setStyle(ButtonStyle.Primary)),
+      ),
+    ],
   };
 }
 
