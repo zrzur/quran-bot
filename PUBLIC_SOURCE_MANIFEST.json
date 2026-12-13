@@ -10,8 +10,8 @@
     },
     {
       "path": ".env.example",
-      "sha256": "69e0ebaa50503e50ac897ca7b922f493b2a9882bd477611b462377936f81c3b7",
-      "bytes": 1598,
+      "sha256": "cfbee6a34ae208fc21c9b6036313f253969ca45951d8d67ee3e5335301740a97",
+      "bytes": 1707,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -238,8 +238,8 @@
     },
     {
       "path": "src/daily.js",
-      "sha256": "3685985796c51b6fa717f995cc7e7213294534269d9b15933f08296501e03858",
-      "bytes": 15377,
+      "sha256": "e4d41b01130addbe871af365552dc3978f761e62a45f7610a624a40e50d09fb0",
+      "bytes": 15460,
       "category": "product-source-or-build-manifest"
     },
     {
