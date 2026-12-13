@@ -10,8 +10,8 @@
     },
     {
       "path": ".env.example",
-      "sha256": "677882abe9023cc8fe9200293a8c2aba9547736321d8ad3279cdfc4a3e4f47f0",
-      "bytes": 1265,
+      "sha256": "ff4fc58abd9a05566a432c1c061d6288cc7812215c43e5d65d3ee86411719902",
+      "bytes": 1278,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -52,8 +52,8 @@
     },
     {
       "path": "README.md",
-      "sha256": "b6f7de84e3d4349a221f31deecf450ff2853f5a0affcc4edd27db71ade76ad21",
-      "bytes": 15317,
+      "sha256": "4248da7ec1e19f603c6de27c849df851aa4e33f7d8d00dd0d9e127fd0e07c017",
+      "bytes": 16178,
       "category": "public-documentation"
     },
     {
@@ -220,8 +220,8 @@
     },
     {
       "path": "src/daily.js",
-      "sha256": "287c839032a70aaa57b4843488ec77b554dc6efbe6a4ff62890498b9151a4b15",
-      "bytes": 14405,
+      "sha256": "86c913f27db86465bda61a789d4495f1415afefb34e3c60d69440703d10e6cf8",
+      "bytes": 14743,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -238,20 +238,20 @@
     },
     {
       "path": "src/home.js",
-      "sha256": "72eaf8edf21608ef2e4587adf089357da86e637ea9a458348d067123961c75b7",
-      "bytes": 6971,
+      "sha256": "f31f989b4e24e705cc372622939ba13461f5bab7d2e97ae43be247b06598710d",
+      "bytes": 7281,
       "category": "product-source-or-build-manifest"
     },
     {
       "path": "src/i18n.js",
-      "sha256": "84b5085ed7cb920b96bc3a738ae410025f3b933b06b229a64566a489745b8377",
-      "bytes": 94512,
+      "sha256": "497c5be301d521f115debbc2cb54ed5c27efe77d4b2ba5b4646255d668245b81",
+      "bytes": 97442,
       "category": "product-source-or-build-manifest"
     },
     {
       "path": "src/index.js",
-      "sha256": "262e55dc80b6811c4309336e593127a14390d76109a86968844d9bdaffa830e4",
-      "bytes": 44514,
+      "sha256": "8818a074c077f0e166ab4da1952fcfd595dbf696fc678a61c5bc9f588e5a23a2",
+      "bytes": 45807,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -364,8 +364,8 @@
     },
     {
       "path": "test/home.test.js",
-      "sha256": "aef886b6d7971e60fdbeadc30baf191c0c595d4933986b97f5d011f5368751ca",
-      "bytes": 6911,
+      "sha256": "3826f326dc3bfe792eff81a7c37bf6bed626c6bb7c2e46f7aec59430e6aa63dc",
+      "bytes": 7768,
       "category": "synthetic-test-source-or-fixture"
     },
     {
