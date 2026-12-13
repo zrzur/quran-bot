@@ -326,7 +326,7 @@ test("Quran lines: pause marks on their word, the name of Allah not split, break
   const { wrap } = await import("../src/cards.js");
   const { createCanvas } = await import("@napi-rs/canvas");
   const g = createCanvas(10, 10).getContext("2d");
-  g.font = '80px "Amiri Quran"';
+  g.font = '64px "Scheherazade New"';
   const ayah = "ٱلَّذِينَ ءَامَنُوا۟ وَتَطْمَئِنُّ قُلُوبُهُم بِذِكْرِ ٱللَّهِ ۗ أَلَا بِذِكْرِ ٱللَّهِ تَطْمَئِنُّ ٱلْقُلُوبُ \u06DD٢٨";
   const lines = wrap(g, ayah, 860);
   assert.ok(lines.every((l) => !/^ٱللَّهِ/.test(l)), "never starts a line with ٱللَّهِ");

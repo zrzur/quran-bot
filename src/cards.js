@@ -1,7 +1,7 @@
 // Image posts: the text in the calm sky of a nature photo (Maher's pick, 2026-12-13, after
 // studying ayah and azkar posts people share). A soft shade behind the text keeps it readable;
 // the landscape shows below. Photos: assets/photos (Unsplash licence, see its README).
-// Arabic in Amiri (Amiri Quran for the Uthmani text); other languages in Noto Sans, with the
+// Arabic in Amiri (Scheherazade New for the Uthmani text); other languages in Noto Sans, with the
 // system's CJK font for Chinese. 1080 x 1350 (4:5) JPEG.
 import { createCanvas, GlobalFonts, Image } from "@napi-rs/canvas";
 import { readFileSync } from "node:fs";
@@ -10,7 +10,10 @@ import { fileURLToPath } from "node:url";
 const ASSETS = fileURLToPath(new URL("../assets/", import.meta.url));
 GlobalFonts.registerFromPath(`${ASSETS}fonts/Amiri-Regular.ttf`, "Amiri");
 GlobalFonts.registerFromPath(`${ASSETS}fonts/Amiri-Bold.ttf`, "Amiri Bold");
-GlobalFonts.registerFromPath(`${ASSETS}fonts/AmiriQuran-Regular.ttf`, "Amiri Quran");
+// the Quran text: Scheherazade New (SIL, OFL), which places every Uthmani mark
+GlobalFonts.registerFromPath(`${ASSETS}fonts/ScheherazadeNew-Medium.ttf`, "Scheherazade New");
+// the meanings under the ayahs on the videos
+GlobalFonts.registerFromPath(`${ASSETS}fonts/NotoSerif-Variable.ttf`, "Noto Serif");
 GlobalFonts.registerFromPath(`${ASSETS}fonts/NotoSans-Regular.ttf`, "Noto Sans");
 GlobalFonts.registerFromPath(`${ASSETS}fonts/NotoSans-SemiBold.ttf`, "Noto Sans SemiBold");
 
@@ -42,6 +45,11 @@ export function photoFor(card) {
   let h = 0;
   for (const ch of key) h = (h * 31 + ch.codePointAt(0)) >>> 0;
   return PHOTOS[h % PHOTOS.length];
+}
+
+/** A book face for the meanings on the videos: Noto Serif (CJK for Chinese) */
+export function serifFont(lang, size) {
+  return lang === "zh-Hans" ? `${size}px ${CJK}, sans-serif` : `${size}px "Noto Serif", "Amiri", serif`;
 }
 
 /** A font for labels in a language: Amiri for Arabic, Noto Sans (and CJK) for the rest */
@@ -78,6 +86,13 @@ export function typeset(text) {
 // the Quran's pause (waqf) marks, alone and at the end of a word they were glued to
 const PAUSE_ONLY = /^[ۖ-ۜ۟-ۤۧ-ۭ]+$/;
 const PAUSE_END = /[ۖ-ۜ] $/;
+/** A word stripped of its marks, for the checks below: ٱ as ا, ی/ى as ى */
+const bare = (t) => t.replace(/[ً-ٰٟۖ-ۭ ]/g, "").replace(/ٱ/g, "ا");
+/** Words that lead into what follows: a line never ends on one (أَلَا | بِذِكْرِ ٱللَّهِ) */
+const LEADS = new Set([
+  "ألا", "إن", "أن", "إنا", "إنما", "أنما", "لا", "ولا", "فلا", "من", "ومن", "فى", "في", "على", "إلى", "إلا", "ثم", "قل", "يا", "يأيها",
+  "لم", "لن", "قد", "لقد", "ولقد", "ما", "وما", "عن", "أو", "بل", "كل", "إذا", "وإذا", "فإذا", "حتى", "الذين", "والذين", "الذى", "التى", "رب", "ربنا",
+]);
 /** ٱللَّهِ in the genitive: it follows a word that governs it */
 const isAllahGenitive = (t) => t.replace(/[ً-ٰٟ]/g, "") === "ٱلله" && /ِ$/.test(t);
 
@@ -116,7 +131,8 @@ export function wrap(g, text, width, cjk = false) {
       const slack = Math.max(0, width - len) / width;
       let cost = best[i].cost + 1 + (last ? 0.3 : 1) * slack * slack * 4;
       if (!last && PAUSE_END.test(words[j - 1])) cost -= 1.1; // worth a line more: the meaning reads whole
-      if (j - i === 1 && !last && words.length > 2) cost += 0.8; // one word alone on a line
+      if (j - i === 1 && words.length > 3) cost += last ? 1.2 : 0.8; // one word alone on a line
+      if (!last && LEADS.has(bare(words[j - 1]))) cost += 2; // a line ending on a word that leads on
       if (cost < best[j].cost) best[j] = { cost, from: i };
     }
   }
@@ -166,7 +182,8 @@ function row(text, font, color, lead, { width = TEXT_WIDTH, cjk = false, max = 9
   // a dash stays at the end of its line, never starts the next one
   text = text.replace(/ ([—–]) /g, " $1 ");
   probe.font = font;
-  let lines = balance(probe, text, width, wrap(probe, text, width, cjk), cjk);
+  // Arabic: the breaks chosen over the whole text stand; other scripts are also evened out
+  let lines = isArabic(text) ? wrap(probe, text, width, cjk) : balance(probe, text, width, wrap(probe, text, width, cjk), cjk);
   if (lines.length > max) lines = [...lines.slice(0, max - 1), `${lines[max - 1]}…`];
   return { lines, font, color, lead, gap, rtl: isArabic(text) };
 }
@@ -205,10 +222,16 @@ export function renderVideoText({ lang = "en", main, quran = true, sub = null, r
   const width = 860;
   const cjk = lang === "zh-Hans";
   let rows;
-  for (let size = 100; size >= 44; size -= 4) {
+  // the ayah as large as fits, then the meaning smaller too: a meaning is never cut short
+  const steps = [];
+  for (let a = 100; a >= 64; a -= 4) steps.push([a, 42, 62]);
+  for (let a = 60; a >= 52; a -= 4) steps.push([a, 36, 54]);
+  for (const a of [52, 48, 44]) steps.push([a, 32, 47]);
+  steps.push([44, 29, 42], [40, 27, 39]);
+  for (const [size, subSize, subLead] of steps) {
     rows = [
-      row(quran ? String(main).trim() : tidy(main), `${size}px "${quran ? "Amiri Quran" : "Amiri Bold"}"`, IVORY, Math.round(size * (quran ? 1.95 : 1.62)), { width }),
-      row(typeset(sub ?? ""), uiFont(lang, size > 60 ? 42 : 36), SOFT, size > 60 ? 62 : 54, { width: width - 20, cjk, max: 7, gap: 34 }),
+      row(quran ? String(main).trim() : tidy(main), `${size}px "${quran ? "Scheherazade New" : "Amiri Bold"}"`, IVORY, Math.round(size * (quran ? 1.95 : 1.62)), { width }),
+      row(typeset(sub ?? ""), serifFont(lang, subSize), SOFT, subLead, { width: width - 20, cjk, gap: 34 }),
       row(ref, uiFont(ref && isArabic(ref) ? "ar" : lang, 36), GOLD, 60, { gap: 26 }),
       row(brand, uiFont(lang === "zh-Hans" ? "en" : lang, 28), "rgba(247,243,234,0.6)", 46, { gap: 58 }),
     ].filter(Boolean);
@@ -223,6 +246,20 @@ export function renderVideoText({ lang = "en", main, quran = true, sub = null, r
   const h = heightOf(rows);
   // centred on the middle of the frame, inside the safe area
   let y = Math.min(Math.max(SAFE_TOP, MIDDLE - h / 2), SAFE_BOTTOM - h);
+  // a soft dark band behind the words, darker the more there is to read; it comes and goes with
+  // the ayah, so a busy background never fights a long text
+  const shade = 0.12 + 0.3 * Math.min(1, h / 1100);
+  const top = Math.max(0, y - 160);
+  const bottom = Math.min(VIDEO_HEIGHT, y + h + 160);
+  const band = g.createLinearGradient(0, top, 0, bottom);
+  band.addColorStop(0, "rgba(5,11,10,0)");
+  band.addColorStop(0.22, `rgba(5,11,10,${shade.toFixed(2)})`);
+  band.addColorStop(0.78, `rgba(5,11,10,${shade.toFixed(2)})`);
+  band.addColorStop(1, "rgba(5,11,10,0)");
+  g.shadowBlur = 0;
+  g.fillStyle = band;
+  g.fillRect(0, top, VIDEO_WIDTH, bottom - top);
+  g.shadowBlur = 16;
   for (const [k, r] of rows.entries()) {
     if (brand && k === rows.length - 1) {
       // a short line between the reference and the name
@@ -312,7 +349,7 @@ export function renderTextCard({ lang = "ar", main, quran = false, sub = null, s
   // the largest size at which everything stays in the upper part of the photo
   for (let size = 76; size >= 38; size -= 4) {
     rows = [
-      row(text, `${size}px "${quran ? "Amiri Quran" : "Amiri Bold"}"`, IVORY, Math.round(size * (quran ? 1.95 : 1.62))),
+      row(text, `${size}px "${quran ? "Scheherazade New" : "Amiri Bold"}"`, IVORY, Math.round(size * (quran ? 1.95 : 1.62))),
       row(tidy(sub ?? ""), uiFont(subLang, size > 56 ? 36 : 32), SOFT, size > 56 ? 56 : 50, { width: TEXT_WIDTH - 40, cjk, max: 6, gap: 22 }),
       row(tail, uiFont(ref && isArabic(ref) ? "ar" : lang, 38), GOLD, 64, { gap: 20 }),
     ].filter(Boolean);
