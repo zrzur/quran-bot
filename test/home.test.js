@@ -78,7 +78,7 @@ test("any server: the same setup in its language and city, without the bot's own
 });
 
 test("every new text in the seven languages", () => {
-  const keys = ["setServer", "serverDone", "serverPartial", "homeWelcome", "homeInboxTopic", "homeReviewerRole", "subGot", "subReady", "subApproved", "subRejected", "subLimit", "subFailed", "vidPublish", "vidApprove", "vidReject"];
+  const keys = ["serverDone", "serverPartial", "homeWelcome", "homeInboxTopic", "homeReviewerRole", "subGot", "subReady", "subApproved", "subRejected", "subLimit", "subFailed", "vidPublish", "vidApprove", "vidReject"];
   for (const key of keys) {
     for (const lang of LANGS) assert.notEqual(t(key, lang, {}), key, `${key} ${lang}`);
   }
@@ -128,4 +128,17 @@ test("member videos: only videos in the inbox, a few a day, then review and the 
   assert.equal(gallery[1].files.length, 1);
   assert.equal(Object.keys(store.get("S", "subpending")).length, 0);
   assert.equal(await stat(file).then(() => true, () => false), false, "the files go");
+});
+
+test("every command and option of the bot has its description", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const { CMD } = await import("../src/i18n.js");
+  const src = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  const keys = [
+    ...[...src.matchAll(/\b(?:sub|auto)\("[^"]+", "(\w+)"/g)].map((m) => m[1]),
+    ...[...src.matchAll(/\bopt\("\w+", "[^"]+", "(\w+)"/g)].map((m) => m[1]),
+    ...[...src.matchAll(/\.\.\.d\("(\w+)"\)/g)].map((m) => m[1]),
+  ];
+  assert.ok(keys.length > 40);
+  for (const key of keys) assert.ok(CMD[key]?.length === 7, `CMD.${key}`);
 });
