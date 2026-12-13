@@ -10,8 +10,8 @@
     },
     {
       "path": ".env.example",
-      "sha256": "ff4fc58abd9a05566a432c1c061d6288cc7812215c43e5d65d3ee86411719902",
-      "bytes": 1278,
+      "sha256": "f7e589235dbeb2badcecf6284a500bb83c22c0bb34cb264ab51a64342086c73d",
+      "bytes": 1388,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -52,8 +52,8 @@
     },
     {
       "path": "README.md",
-      "sha256": "a4e05d295695138bfd4524dc57f7e221cad4f57effc79e5f86aee37bb3e5e8b2",
-      "bytes": 16578,
+      "sha256": "008c9c41112f341917635ae956977339a60dcb0f1d889c50cab08e47ce7a8e01",
+      "bytes": 17571,
       "category": "public-documentation"
     },
     {
@@ -207,6 +207,12 @@
       "category": "reviewed-build-and-ci"
     },
     {
+      "path": "scripts/server-art.js",
+      "sha256": "d25a0c496cfcd0f10b278f4a0c52c62ac3883e875790261bbb41973c6e9a0538",
+      "bytes": 5110,
+      "category": "reviewed-build-and-ci"
+    },
+    {
       "path": "src/azkar-titles.js",
       "sha256": "440cfb060244904f2368a5a8fdced88c829a504a4454525d9dc4edc3b46bd5d0",
       "bytes": 33538,
@@ -232,8 +238,8 @@
     },
     {
       "path": "src/daily.js",
-      "sha256": "86c913f27db86465bda61a789d4495f1415afefb34e3c60d69440703d10e6cf8",
-      "bytes": 14743,
+      "sha256": "59a6c6e2827bb7650ead2b9195987d85ba9ce45d4de48728b2d7b3f11a2dd635",
+      "bytes": 15048,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -250,20 +256,20 @@
     },
     {
       "path": "src/home.js",
-      "sha256": "f31f989b4e24e705cc372622939ba13461f5bab7d2e97ae43be247b06598710d",
-      "bytes": 7281,
+      "sha256": "c188df95e000baec10e43f27df8c34fadc36304348bf8e4d685e2d4c08c8f353",
+      "bytes": 15494,
       "category": "product-source-or-build-manifest"
     },
     {
       "path": "src/i18n.js",
-      "sha256": "65cd1c2c2ddf97fe2ed612dce6ba753ddb33e6a8e2bfc37e08abb0048f849141",
-      "bytes": 97469,
+      "sha256": "97d59eace1160ae86e9360023c42e5b4b9b7ed119d55929d39b703fa9e1c3dfd",
+      "bytes": 100023,
       "category": "product-source-or-build-manifest"
     },
     {
       "path": "src/index.js",
-      "sha256": "af43376df36be9de32a8303d2b167147b96ceb609f78041bec25242b6dd50e92",
-      "bytes": 46173,
+      "sha256": "82eec3416831e7e4b26c35b187888a95699f3677dfda9ddeb2d530af7ef1d47f",
+      "bytes": 48051,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -280,8 +286,8 @@
     },
     {
       "path": "src/panel.js",
-      "sha256": "bb0fb987c9586ddcbf9cfae6dbaaf9b76db4382a96f628fda6ec4e874a2de4ef",
-      "bytes": 8833,
+      "sha256": "61848bac3a0a8582bf9a3bdd83272561edd0ae98016277fab8e5040d5443591f",
+      "bytes": 10019,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -328,8 +334,8 @@
     },
     {
       "path": "src/scheduler.js",
-      "sha256": "33fb99c56fe9b24dd6882597dd09c32c16e71fc78e2de0beb7adf238fce0915e",
-      "bytes": 9232,
+      "sha256": "17110addda40f462c26cafb107ec27c8ea1527ca624dfc6ad1b44ad291dd47de",
+      "bytes": 10639,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -346,8 +352,8 @@
     },
     {
       "path": "src/submissions.js",
-      "sha256": "d9c6902b09503289eef8cdad59e2ab959ef7cbfbeb1c0eb7b56d62940753bc69",
-      "bytes": 11938,
+      "sha256": "a545bc29b5c3047f69ddeabfc3e50b0b7d88119ad6b840a960b9df9d6ce48ef5",
+      "bytes": 12424,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -382,8 +388,8 @@
     },
     {
       "path": "test/home.test.js",
-      "sha256": "4c6edff38b1441d00224eafe5f5019fd223f18508aec4d45040bcf9d652a87df",
-      "bytes": 9188,
+      "sha256": "4a3c1dc3d38f42bfbd611906d64929dc53e8ebdaa62f5e79c8bc996cf0001aa8",
+      "bytes": 14358,
       "category": "synthetic-test-source-or-fixture"
     },
     {
