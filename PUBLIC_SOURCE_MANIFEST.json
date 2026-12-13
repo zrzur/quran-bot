@@ -256,8 +256,8 @@
     },
     {
       "path": "src/home.js",
-      "sha256": "b5961092b1fa1b462a95769f8a0b1b5ad67bfd24f2feba61d6cecb57b60d3676",
-      "bytes": 17339,
+      "sha256": "17407f3349aae7ebd8e06c992ea644c05eff8cff1214d1390b673b6b58ab72bb",
+      "bytes": 17266,
       "category": "product-source-or-build-manifest"
     },
     {
