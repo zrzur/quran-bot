@@ -10,8 +10,8 @@
     },
     {
       "path": ".env.example",
-      "sha256": "06c4bd502a1983b5b168508a245110255f6b3236582398c94bdbfe66258c99ee",
-      "bytes": 1067,
+      "sha256": "677882abe9023cc8fe9200293a8c2aba9547736321d8ad3279cdfc4a3e4f47f0",
+      "bytes": 1265,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -52,8 +52,8 @@
     },
     {
       "path": "README.md",
-      "sha256": "1d785c43b02add9cf753a1ad5975fc18b3ef8daf47bd572f215ba95f4a6fa42e",
-      "bytes": 13851,
+      "sha256": "b6f7de84e3d4349a221f31deecf450ff2853f5a0affcc4edd27db71ade76ad21",
+      "bytes": 15317,
       "category": "public-documentation"
     },
     {
@@ -69,12 +69,6 @@
       "category": "reviewed-product-asset"
     },
     {
-      "path": "assets/fonts/AmiriQuran-Regular.ttf",
-      "sha256": "e2a47644762d16bdfb6d33e0d8db8c6ff30beae84150ef5a705316bbd829455c",
-      "bytes": 136920,
-      "category": "reviewed-product-asset"
-    },
-    {
       "path": "assets/fonts/NotoSans-Regular.ttf",
       "sha256": "478c558ea716033cd60c03438f628dfa75694dcf6b5f6d505a2f05fd2b4f3823",
       "bytes": 621572,
@@ -87,15 +81,39 @@
       "category": "reviewed-product-asset"
     },
     {
+      "path": "assets/fonts/NotoSerif-Variable.ttf",
+      "sha256": "4d8e6761424656867019081a1a01336f3cb086982682698714054fc33f782713",
+      "bytes": 1887192,
+      "category": "reviewed-product-asset"
+    },
+    {
       "path": "assets/fonts/OFL-NotoSans.txt",
       "sha256": "cee9892f9f0cc8fe882c9e9537ee6a89621d86ee7ceaf70b02e2b2b1c25c061a",
       "bytes": 4396,
       "category": "reviewed-product-asset"
     },
     {
+      "path": "assets/fonts/OFL-NotoSerif.txt",
+      "sha256": "cee9892f9f0cc8fe882c9e9537ee6a89621d86ee7ceaf70b02e2b2b1c25c061a",
+      "bytes": 4396,
+      "category": "reviewed-product-asset"
+    },
+    {
+      "path": "assets/fonts/OFL-ScheherazadeNew.txt",
+      "sha256": "43a9d664d0d2551f5f446bfa9b7c50416e0bf0966ccfb830c7f2356ca9db6328",
+      "bytes": 4401,
+      "category": "reviewed-product-asset"
+    },
+    {
       "path": "assets/fonts/OFL.txt",
       "sha256": "72de68e5954f4fdd24702292ef5a32f003ca960ec9330dc86e5eefb5dffb9b22",
       "bytes": 4389,
+      "category": "reviewed-product-asset"
+    },
+    {
+      "path": "assets/fonts/ScheherazadeNew-Medium.ttf",
+      "sha256": "060b801307ec55d996d635578fffba0d95169f63e1d0f6061402185eaf4fa6af",
+      "bytes": 582492,
       "category": "reviewed-product-asset"
     },
     {
@@ -196,14 +214,14 @@
     },
     {
       "path": "src/cards.js",
-      "sha256": "dd2fa1470c5f54e024d2c28fff3a358e7e1e4f387db058398a034192a48e79b7",
-      "bytes": 15740,
+      "sha256": "edc26b835b356283d6713ae6d8ecebcfa4287b4a26fbfc580d594aa203762f2f",
+      "bytes": 18149,
       "category": "product-source-or-build-manifest"
     },
     {
       "path": "src/daily.js",
-      "sha256": "1680a5935eb2272e929c5d30fd505a92c76a53f3c1d7431c6ed658d86a90b50a",
-      "bytes": 13360,
+      "sha256": "0c0b57147cc5a59183c38ad6b42dc79a05595cdcbadecd8fe1884c8479390a84",
+      "bytes": 14405,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -219,15 +237,21 @@
       "category": "product-source-or-build-manifest"
     },
     {
+      "path": "src/home.js",
+      "sha256": "72eaf8edf21608ef2e4587adf089357da86e637ea9a458348d067123961c75b7",
+      "bytes": 6971,
+      "category": "product-source-or-build-manifest"
+    },
+    {
       "path": "src/i18n.js",
-      "sha256": "724ab951c573fd82dd57507b37e1b79f1e5d210d5d7946a0444b8738bdaf9449",
-      "bytes": 74727,
+      "sha256": "84b5085ed7cb920b96bc3a738ae410025f3b933b06b229a64566a489745b8377",
+      "bytes": 94512,
       "category": "product-source-or-build-manifest"
     },
     {
       "path": "src/index.js",
-      "sha256": "3320afae71488d122515493c828a5f90a335d636ee35282d3a8650707cdd9872",
-      "bytes": 42977,
+      "sha256": "262e55dc80b6811c4309336e593127a14390d76109a86968844d9bdaffa830e4",
+      "bytes": 44514,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -303,6 +327,12 @@
       "category": "product-source-or-build-manifest"
     },
     {
+      "path": "src/submissions.js",
+      "sha256": "1aa344c0ec33bd25e4474a67b46d76cde9f9178ba1ca8b85b855801a6b9c65d4",
+      "bytes": 10934,
+      "category": "product-source-or-build-manifest"
+    },
+    {
       "path": "src/surahs.js",
       "sha256": "527e1b7d8099bfdfc31fbfca22a45508b4769d9263fac8f6edbb2bf57c0eaaf6",
       "bytes": 5368,
@@ -328,14 +358,20 @@
     },
     {
       "path": "test/daily.test.js",
-      "sha256": "2670bab719afd5b54f19bf05741193b12600301e7c924340993221406dd9ed95",
-      "bytes": 4511,
+      "sha256": "14120940e1a7e94bd3610ebc298822fb8bd9450dbf8a0ee7e991099c88d2558c",
+      "bytes": 4555,
+      "category": "synthetic-test-source-or-fixture"
+    },
+    {
+      "path": "test/home.test.js",
+      "sha256": "aef886b6d7971e60fdbeadc30baf191c0c595d4933986b97f5d011f5368751ca",
+      "bytes": 6911,
       "category": "synthetic-test-source-or-fixture"
     },
     {
       "path": "test/unit.test.js",
-      "sha256": "9cadacfd8113c6f5a5dd1678fe7c4232643d2a7038f370345e2f3dab3fdc5f08",
-      "bytes": 19269,
+      "sha256": "a5c91f94be25be14fb59bfdfdca590fffda54b777284e1117639714276cfaab8",
+      "bytes": 19274,
       "category": "synthetic-test-source-or-fixture"
     },
     {
