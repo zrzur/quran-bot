@@ -262,14 +262,14 @@
     },
     {
       "path": "src/i18n.js",
-      "sha256": "f7dad30a552527e73337f7bf42db9b59a8682670fd82fc63e760cb00266c0597",
-      "bytes": 99718,
+      "sha256": "773d8cd77dd64ae57640c5202732ef373c7b74672d51455af9820072ef862e6e",
+      "bytes": 100714,
       "category": "product-source-or-build-manifest"
     },
     {
       "path": "src/index.js",
-      "sha256": "f98e7b129ea28ed41fc97262904a4e012ea29e615b8ef46cef72a46390fc26d4",
-      "bytes": 48390,
+      "sha256": "87a8ab7928fedc1dce5d596a73684a45114612163382d4e72f471a5eeb9b9108",
+      "bytes": 48695,
       "category": "product-source-or-build-manifest"
     },
     {
