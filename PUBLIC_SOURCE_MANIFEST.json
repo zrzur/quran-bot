@@ -208,8 +208,8 @@
     },
     {
       "path": "scripts/server-art.js",
-      "sha256": "d25a0c496cfcd0f10b278f4a0c52c62ac3883e875790261bbb41973c6e9a0538",
-      "bytes": 5110,
+      "sha256": "bb6e53fee256030cf147ed3a83e9e44fa84f1d66060bb3abed5a9fa8122e9756",
+      "bytes": 6088,
       "category": "reviewed-build-and-ci"
     },
     {
@@ -256,8 +256,8 @@
     },
     {
       "path": "src/home.js",
-      "sha256": "c188df95e000baec10e43f27df8c34fadc36304348bf8e4d685e2d4c08c8f353",
-      "bytes": 15494,
+      "sha256": "ccff3945f0902f3b7643a962d0c466f834c8bab699a6b08c70255bfcb4611ee7",
+      "bytes": 15598,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -388,8 +388,8 @@
     },
     {
       "path": "test/home.test.js",
-      "sha256": "4a3c1dc3d38f42bfbd611906d64929dc53e8ebdaa62f5e79c8bc996cf0001aa8",
-      "bytes": 14358,
+      "sha256": "3da50948fbad31991f65f74c18744831e7808418f8e31f35b665999479e56e02",
+      "bytes": 14405,
       "category": "synthetic-test-source-or-fixture"
     },
     {
