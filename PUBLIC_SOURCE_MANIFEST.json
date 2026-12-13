@@ -190,8 +190,8 @@
     },
     {
       "path": "src/cards.js",
-      "sha256": "0ba2939c7974821b687010731b09253fffa39c95caf8e3c708704453f9da4a41",
-      "bytes": 13294,
+      "sha256": "2fdc2d0af683759d7c951fb6f1fe320678eac056f50da3843d1d3e110706dd95",
+      "bytes": 13224,
       "category": "product-source-or-build-manifest"
     },
     {
