@@ -956,10 +956,16 @@ client.component("sub:", guard((i) => submissions.onButton(i)));
 // the language buttons of a server's start room: that language's rooms and answers
 client.component("lang:", guard(async (i) => {
   const wanted = parts(i)[1];
-  const done = i.serverId && LANGS.includes(wanted)
-    ? await chooseLanguage({ client, store, server: i.serverId, user: i.user.id, lang: wanted })
-    : null;
-  return say(i, t(done ? "langChosen" : "failed", done ?? langOf(i)));
+  if (!i.serverId || !LANGS.includes(wanted)) return i.deferUpdate();
+  try {
+    const done = await chooseLanguage({ client, store, server: i.serverId, user: i.user.id, lang: wanted });
+    return say(i, t(done ? "langChosen" : "failed", done ?? langOf(i)));
+  } catch (error) {
+    // nobody may change the owner's roles; they see every room anyway
+    const owner = await client.servers.fetch(i.serverId).then((s) => s.owner).catch(() => null);
+    if (owner === i.user.id) return say(i, t("langOwner", wanted));
+    throw error;
+  }
 }));
 
 client.component("panel:", guard(async (i) => {
