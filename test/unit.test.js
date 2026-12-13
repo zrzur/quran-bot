@@ -12,6 +12,7 @@ import { Quran, normalizeArabic } from "../src/quran.js";
 import { PrayerTimes, localParts, minutes } from "../src/prayer.js";
 import { normalizeState } from "../src/station.js";
 import { makeQuestion } from "../src/quiz.js";
+import { panelView, findSurah } from "../src/panel.js";
 import { ayahView, mushafView, searchView, remember, tasbihView, helpView } from "../src/views.js";
 
 test("volume scales and clips", () => {
@@ -167,6 +168,37 @@ test("Quran lookups, search, mushaf, views and quiz", async () => {
         assert.equal(new Set(q.choices).size, q.choices.length, kind);
       }
     }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("live panel: surah lookup and the panel in every language", async () => {
+  for (const [q, n] of [["36", 36], ["٣٦", 36], ["يس", 36], ["سورة الكهف", 18], ["Kahf", 18], ["hud", 11], ["yaseen", 36], ["سورة ياسين", 36], ["كهف", 18], ["تبارك", 67], ["0", null], ["115", null], ["zzz", null]]) {
+    assert.equal(findSurah(q), n, q);
+  }
+  const dir = mkdtempSync(join(tmpdir(), "quran-panel-"));
+  try {
+    const quran = await new Quran({ cacheDir: dir, log: {}, fetchImpl: fakeFetch() }).load();
+    const playing = { state: { ...normalizeState({ channelId: "V1", surah: 114 }) }, since: Date.now() - 60000, currentReciter: "alafasy" };
+    const stopped = { state: { ...normalizeState({ channelId: "V1", enabled: false }) }, since: null, currentReciter: "alafasy" };
+    for (const lang of LANGS) {
+      for (const station of [playing, stopped, null]) {
+        const view = panelView({ station, quran, lang, everyone: false, serverId: "S", appUrl: "https://app.example" });
+        const json = JSON.parse(JSON.stringify(view));
+        assert.ok(json.embeds[0].title && json.embeds[0].description);
+        assert.ok(json.components.length === 3, lang);
+        const ids = json.components.flatMap((r) => r.components).map((c) => c.custom_id ?? c.customId).filter(Boolean);
+        assert.equal(new Set(ids).size, ids.length, "unique ids");
+        assert.ok(ids.every((id) => id.length <= 100));
+        const text = JSON.stringify(json);
+        assert.ok(!text.includes("undefined") && !text.includes("{"+"ayahs}"), `${lang}: ${text.slice(0, 200)}`);
+      }
+    }
+    // after the last surah the panel says the first comes next, as the khatma loops
+    const ar = JSON.stringify(panelView({ station: playing, quran, lang: "ar", serverId: "S", appUrl: "https://a" }));
+    assert.ok(ar.includes(surahName(1, "ar")));
+    assert.ok(ar.includes("<t:"));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

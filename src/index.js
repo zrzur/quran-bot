@@ -19,7 +19,8 @@ import { loadNames } from "./names.js";
 import { Station } from "./station.js";
 import { Scheduler, EVERY, FEATURES } from "./scheduler.js";
 import { Quizzes } from "./quiz.js";
-import { findRadios, findReciters, knownReciter, loadCatalogue, radio, radioLabel } from "./reciters.js";
+import { Panels, findSurah } from "./panel.js";
+import { findRadios, findReciters, knownReciter, loadCatalogue, looseName, radio, radioLabel } from "./reciters.js";
 import { SURAHS } from "./surahs.js";
 import { CMD, LANGS, interval, localizations, pickLang, reciterName, surahName, t } from "./i18n.js";
 import {
@@ -36,6 +37,13 @@ const DATA_DIR = env.QURAN_DATA_DIR ?? "./data";
 const CACHE_DIR = join(DATA_DIR, "cache");
 const STATUS_LANG = pickLang(env.QURAN_STATUS_LANG ?? "ar");
 const FFMPEG = env.FFMPEG_PATH ?? "ffmpeg";
+/** Web app address, for the panel's "join the room" link */
+const APP_URL = (env.QURAN_APP_URL ?? "https://app.zrzur.com").replace(/\/$/, "");
+// Permission bits for the rooms /setup create makes
+const VIEW = 2 ** 20;
+const SEND = 2 ** 22;
+const CONNECT = 2 ** 30;
+const SPEAK = 2 ** 31;
 
 const log = {
   info: (m) => console.log(new Date().toISOString(), "info ", m),
@@ -59,6 +67,11 @@ client.on?.("error", (error) => log.error(`gateway: ${error?.message ?? error}`)
 
 const scheduler = new Scheduler({ client, store, quran, azkar, prayer, log });
 const quizzes = new Quizzes({ client, quran, store, log });
+const panels = new Panels({
+  client, store, quran, log, appUrl: APP_URL,
+  stationFor: (serverId, create) => stationFor(serverId, create),
+  langOf: (serverId) => scheduler.lang(serverId),
+});
 
 // ---- stations: one per server --------------------------------------------------------------
 const stations = new Map();
@@ -74,7 +87,10 @@ function stationFor(serverId, create = true) {
       ffmpeg: FFMPEG,
       log,
     });
-    station.onChange(() => void showStatus());
+    station.onChange(() => {
+      void showStatus();
+      panels.schedule(serverId);
+    });
     stations.set(serverId, station);
   }
   return station;
@@ -191,10 +207,15 @@ const COMMANDS = [
         opt("Role", "role", "role"),
         opt("Boolean", "morning_evening", "morningEvening"),
       ]),
+      sub("panel", "setPanel", [
+        opt("Channel", "channel", "channelText", { required: true, channel_types: ["Text"] }),
+        opt("Boolean", "everyone", "everyone"),
+      ]),
+      sub("create", "setCreate", [opt("Boolean", "everyone", "everyone")]),
       sub("off", "setOff", [
         opt("String", "feature", "feature", {
           required: true,
-          choices: [...FEATURES, "adhan", "voice"].map((f) => ({ name: t(`feat_${f}`, "en"), name_localizations: localized(`feat_${f}`), value: f })),
+          choices: [...FEATURES, "adhan", "panel", "voice"].map((f) => ({ name: t(`feat_${f}`, "en"), name_localizations: localized(`feat_${f}`), value: f })),
         }),
       ]),
       sub("language", "setLanguage", [
@@ -516,6 +537,41 @@ client.command("setup", needQuran(async (i) => {
   }
 
   switch (action) {
+    case "panel": {
+      const channel = String(i.option("channel"));
+      await i.deferReply({ ephemeral: true });
+      try {
+        await panels.post(server, channel, i.option("everyone") === true);
+      } catch (error) {
+        log.warn(`[${server}] panel: ${error.message}`);
+        store.delete(server, "panel");
+        return i.editReply({ content: t("cantPost", lang, { channel: mention(channel) }) });
+      }
+      return i.editReply({ content: t("panelPosted", lang, { channel: mention(channel) }) });
+    }
+    case "create": {
+      await i.deferReply({ ephemeral: true });
+      let textId;
+      let voiceId;
+      try {
+        const category = await client.servers.ensureCategory(server, t("catName", postLang));
+        const text = await client.channels.create(server, { name: t("textName", postLang), description: t("textTopic", postLang), category });
+        const voice = await client.channels.create(server, { name: t("voiceName", postLang), type: "Voice", category });
+        textId = text._id ?? text.id;
+        voiceId = voice._id ?? voice.id;
+      } catch (error) {
+        log.warn(`[${server}] create rooms: ${error.message}`);
+        return i.editReply({ content: t("createFailed", lang) });
+      }
+      await lockRooms(server, textId, voiceId);
+      await stationFor(server).start(voiceId);
+      try {
+        await panels.post(server, textId, i.option("everyone") === true);
+      } catch (error) {
+        log.warn(`[${server}] panel: ${error.message}`);
+      }
+      return i.editReply({ content: t("createDone", lang, { text: mention(textId), voice: mention(voiceId) }) });
+    }
     case "adhan": {
       const cfg = {
         channel: String(i.option("channel")),
@@ -546,13 +602,14 @@ client.command("setup", needQuran(async (i) => {
     case "off": {
       const feature = String(i.option("feature"));
       if (feature === "voice") await stationFor(server).stop();
-      else store.delete(server, feature === "adhan" ? "adhan" : `auto:${feature}`);
+      else store.delete(server, ["adhan", "panel"].includes(feature) ? feature : `auto:${feature}`);
       return say(i, t("setupOff", lang, { feature: t(`feat_${feature}`, lang) }));
     }
     case "language": {
       const value = String(i.option("language"));
       if (!LANGS.includes(value)) return say(i, t("failed", lang));
       store.set(server, "lang", value);
+      panels.schedule(server, 500);
       return say(i, t("setupLang", lang, { lang: t("langName", value) }));
     }
     default: {
@@ -561,6 +618,7 @@ client.command("setup", needQuran(async (i) => {
         return v?.channel ? `${mention(v.channel)} · ${interval(v.every, lang)}${v.role ? ` · <@&${v.role}>` : ""}` : t("notSet", lang);
       };
       const adhan = store.get(server, "adhan");
+      const panel = store.get(server, "panel");
       const station = stationFor(server, false);
       const embed = new EmbedBuilder()
         .setTitle(t("setupTitle", lang))
@@ -575,6 +633,7 @@ client.command("setup", needQuran(async (i) => {
             name: t("feat_adhan", lang),
             value: adhan?.channel ? `${mention(adhan.channel)} · ${adhan.city}${adhan.country ? `, ${adhan.country}` : ""}` : t("notSet", lang),
           },
+          { name: t("feat_panel", lang), value: panel?.channel ? `${mention(panel.channel)} · ${t(panel.everyone ? "panelEveryone" : "panelModsOnly", lang)}` : t("notSet", lang), inline: true },
           { name: CMD.language[LANGS.indexOf(lang)], value: t("langName", postLang), inline: true },
         );
       return answer(i, { embeds: [embed] }, true);
@@ -650,6 +709,94 @@ client.component("tasbih:", guard(async (i) => {
   return i.update(tasbihView(Number(dhikr), Number(n), Number(goal), langOf(i)));
 }));
 
+// ---- the live panel -------------------------------------------------------------------------------------------
+/** The text room shows the panel only (members cannot write); the voice room hears the bot only */
+async function lockRooms(server, textId, voiceId) {
+  const me = client.user?._id ?? client.user?.id;
+  const step = async (what, fn) => {
+    try {
+      await fn();
+      return true;
+    } catch (error) {
+      log.warn(`[${server}] ${what}: ${error.message}`);
+      return false;
+    }
+  };
+  // the bot's own rights first: deny everyone only if the bot keeps its own
+  if (await step("panel room rights", () => client.channels.setMemberPermissions(textId, me, VIEW + SEND))) {
+    await step("panel room read-only", () => client.channels.setPermissions(textId, "default", 0, SEND));
+  }
+  if (await step("voice room rights", () => client.channels.setMemberPermissions(voiceId, me, VIEW + CONNECT + SPEAK))) {
+    await step("voice room listen-only", () => client.channels.setPermissions(voiceId, "default", 0, SPEAK));
+  }
+}
+
+client.component("panel:", guard(async (i) => {
+  const lang = langOf(i);
+  const server = i.serverId;
+  if (!server) return say(i, t("needServer", lang));
+  const cfg = store.get(server, "panel") ?? {};
+  if (!cfg.everyone && !canManage(i)) return say(i, t("notAllowed", lang));
+  const station = stationFor(server);
+  const action = parts(i)[1];
+  log.info(`[${server}] panel ${action} by ${i.user?.id}`);
+  switch (action) {
+    case "prev":
+      station.previous();
+      break;
+    case "next":
+      station.next();
+      break;
+    case "toggle":
+      if (station.state.enabled) await station.stop();
+      else if (station.state.channelId) await station.start();
+      break;
+    case "down":
+      station.setVolume(Math.max(0, station.state.volume - 10));
+      break;
+    case "up":
+      station.setVolume(Math.min(100, station.state.volume + 10));
+      break;
+    case "reciter": {
+      const id = String(i.values?.[0] ?? "");
+      if (knownReciter(id)) station.setReciter(id);
+      break;
+    }
+    case "surah":
+      return i.showModal(
+        new ModalBuilder()
+          .setCustomId("panel-surah")
+          .setTitle(t("btnChooseSurah", lang))
+          .addLabelComponents(
+            new LabelBuilder().setLabel(t("chooseSurahLabel", lang)).setTextInputComponent((input) =>
+              input.setCustomId("surah").setStyle(TextInputStyle.Short).setMinLength(1).setMaxLength(30),
+            ),
+          ),
+      );
+    default:
+      return i.deferUpdate();
+  }
+  return i.update(panels.view(server));
+}));
+
+client.modal("panel-surah", guard(async (i) => {
+  const lang = langOf(i);
+  const server = i.serverId;
+  const cfg = store.get(server, "panel") ?? {};
+  if (!cfg.everyone && !canManage(i)) return say(i, t("notAllowed", lang));
+  const n = findSurah(i.fields.getTextInputValue("surah"));
+  if (!n) return say(i, t("unknownSurah", lang));
+  const station = stationFor(server);
+  station.playSurah(n);
+  if (!station.state.enabled && station.state.channelId) await station.start();
+  log.info(`[${server}] panel surah ${n} by ${i.user?.id}`);
+  try {
+    await i.update(panels.view(server));
+  } catch {
+    await say(i, t("surahSet", lang, { surah: surahName(n, lang) }));
+  }
+}));
+
 client.component("quiz:", guard(async (i) => {
   const text = quizzes.answer(i.customId, i.user.id, langOf(i));
   return text ? say(i, text) : i.deferUpdate();
@@ -715,6 +862,7 @@ void showStatus();
   }
   names = await loadNames({ cacheDir: CACHE_DIR, log });
   scheduler.start();
+  panels.refreshAll();
 })();
 
 let stopping = false;

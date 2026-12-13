@@ -3,6 +3,12 @@
 A Quran bot for Zrzur servers, in seven languages (English, Arabic, German, French, Spanish,
 Russian, Simplified Chinese). Every server sets it up for itself.
 
+- **One command sets it all up.** `/setup create` makes a *Holy Quran* category with a
+  read-only text room for the live panel and a listen-only voice room, and starts the recitation.
+- **A live panel** pinned in a text room: the surah now reciting, since when, its ayahs, juz and
+  place of revelation, the reciter, the room, the volume and what comes next. It updates by
+  itself and comes back if deleted. Buttons: previous, start/stop, next, quieter, louder, a
+  reciter menu, choose a surah by name or number, read the surah in the mushaf, join the room.
 - **Recitation in voice, around the clock.** Surah after surah from Al-Fatihah to An-Nas,
   then the whole Quran again. Five well-known reciters, the whole mp3quran.net catalogue
   (about 300 recordings of 245 reciters, every riwaya), or one of 177 live Quran radios.
@@ -54,6 +60,8 @@ Starting, stopping and changing the recitation, stopping a quiz and `/setup` nee
 | `/quiz points user:`, `/quiz top` | points and the leaderboard of this server |
 | `/setup azkar`, `/setup duas`, `/setup ayat` `channel: every: role:` | automatic posts (a first one is sent at once) |
 | `/setup adhan channel: city: country: method: role: morning_evening:` | adhan notices, and morning and evening azkar |
+| `/setup create everyone:` | the Quran category, its panel room and 24/7 voice room, all at once |
+| `/setup panel channel: everyone:` | the live panel in a text channel you choose (`everyone`: anyone may use its buttons) |
 | `/setup off feature:`, `/setup language`, `/setup show` | turn a post off, the posts' language, all settings |
 | `/help` | all commands |
 
@@ -72,7 +80,9 @@ Starting, stopping and changing the recitation, stopping a quiz and `/setup` nee
    docker compose logs -f
    ```
 
-4. In your server: `/quran start channel:<voice channel>`, then `/setup …` as you like.
+4. In your server: `/setup create` (needs the bot to have Manage Channels and Manage
+   Permissions), or `/quran start channel:<voice channel>` and `/setup panel channel:<text channel>`
+   in rooms you already have. Then `/setup …` as you like.
 
 Docker restarts the bot if it crashes or the machine reboots (`restart: unless-stopped`).
 Per playing server: about 10–15 % of one CPU core (MP3 decode, Opus encode) and 64 kbit/s out.
@@ -90,6 +100,7 @@ Without Docker: Node.js 22.13 or newer and FFmpeg on the `PATH`, then `npm ci &&
 | `QURAN_SYNC_COMMANDS` | `0` to not register the slash commands |
 | `FFMPEG_PATH` | if FFmpeg is not on the `PATH` |
 | `QURAN_MUSHAF_PAGES` | another copy of the mushaf pages: `{page}` or `{page3}` (e.g. `https://quran.ksu.edu.sa/png_big/{page}.png`) |
+| `QURAN_APP_URL` | web app address for the panel's "join the room" link, default `https://app.zrzur.com` |
 | `QURAN_IMAGE_PROXY` | `none` to send page and ayah images without the white background of wsrv.nl |
 | `QURAN_CHANNEL_ID` | only for bots set up with version 0.1: its voice channel and `state.json` are taken over once |
 
@@ -123,6 +134,7 @@ mp3quran.net MP3 ──► FFmpeg (48 kHz mono PCM) ──► @livekit/rtc-node 
 | File | |
 |---|---|
 | `src/index.js` | commands, buttons and start-up |
+| `src/panel.js` | the live panel: its view, posting, pinning and updating |
 | `src/station.js` | one voice station per server: joins, plays, moves on, rejoins, skips a surah that fails five times |
 | `src/player.js` | FFmpeg with network reconnects; 10 ms frames; volume per frame |
 | `src/quran.js` | text, translations, tafsir, search, pages |

@@ -52,6 +52,7 @@ export class Station {
     this.saveTimer = null;
     this.closing = false;
     this.running = null;
+    this.since = null; // when what plays now began
   }
 
   onChange(fn) {
@@ -96,6 +97,7 @@ export class Station {
 
   async stop() {
     this.state.enabled = false;
+    this.since = null;
     this.#changed();
     this.playCtl?.abort();
     await this.#disconnect();
@@ -220,6 +222,7 @@ export class Station {
           this.state.radio = null;
           continue;
         }
+        this.since = Date.now();
         this.#changed(false);
         this.log.info(`playing radio ${station.latin}`);
         this.playCtl = new AbortController();
@@ -241,6 +244,7 @@ export class Station {
         continue;
       }
       const { surah, position } = this.state;
+      this.since = Date.now() - position * 1000; // when this surah began, for the panel
       this.#changed(false); // shows the surah now playing
       this.log.info(`playing surah ${surah} (${reciter})${position ? ` from ${Math.floor(position)}s` : ""}`);
 
