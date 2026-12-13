@@ -8,14 +8,18 @@ import { RECITER_IDS, looseName, radioLabel } from "./reciters.js";
 import { SURAHS } from "./surahs.js";
 import { reciterName, surahName, t } from "./i18n.js";
 import { COLOR, GOLD } from "./views.js";
+import { render } from "./cards.js";
 
 const btn = (id, label, style = ButtonStyle.Secondary, disabled = false) =>
   new ButtonBuilder().setCustomId(id).setLabel(label).setStyle(style).setDisabled(disabled);
 const row = (...items) => new ActionRowBuilder().addComponents(...items);
 const idOf = (message) => message?._id ?? message?.id;
 
-/** The panel message for a server's station, in a language */
-export function panelView({ station, quran, lang, everyone, serverId, appUrl }) {
+/**
+ * The panel message for a server's station, in a language. With `withCard` the surah, reciter
+ * and ayahs are left to the card (view.card); the text keeps what the card does not show.
+ */
+export function panelView({ station, quran, lang, everyone, serverId, appUrl, withCard = false }) {
   const s = station?.state ?? {};
   const playing = !!(s.enabled && s.channelId);
   const embed = new EmbedBuilder().setTitle(t("panelTitle", lang)).setColor(playing ? COLOR : GOLD);
@@ -24,8 +28,9 @@ export function panelView({ station, quran, lang, everyone, serverId, appUrl }) 
   if (!playing) {
     embed.setDescription(t("stopped", lang));
   } else if (live) {
-    embed.setDescription(`## ${t("khutbahLive", lang)}
-${t("khutbahSource", lang)}`);
+    embed.setDescription(withCard ? t("khutbahSource", lang) : `## ${t("khutbahLive", lang)}\n${t("khutbahSource", lang)}`);
+  } else if (withCard) {
+    // the card shows what plays
   } else if (s.radio) {
     embed.setDescription(`## ${radioLabel(s.radio, lang)}\n${t("modeRadio", lang)}`);
   } else {
@@ -39,9 +44,29 @@ ${t("khutbahSource", lang)}`);
     embed.setDescription(lines.join("\n"));
   }
 
+  let card = null;
+  if (playing && live) {
+    card = { kind: "now", lang, heading: t("panelNow", lang), name: t("jumuahTitle", lang), lines: [t("khutbahLive", lang)] };
+  } else if (playing && s.radio) {
+    card = { kind: "now", lang, heading: t("panelNow", lang), name: radioLabel(s.radio, lang), lines: [t("modeRadio", lang)] };
+  } else if (playing) {
+    const surah = quran?.ready ? quran.surah(s.surah) : null;
+    card = {
+      kind: "now",
+      lang,
+      heading: t("panelNow", lang),
+      name: lang === "ar" ? `سورة ${surahName(s.surah, "ar")}` : surahName(s.surah, lang),
+      lines: [
+        reciterName(station.currentReciter, lang),
+        surah ? t("panelSurahInfo", lang, { ayahs: surah.ayahs, place: t(surah.revelationType, lang), juz: quran.info(s.surah, 1).juz, n: s.surah }) : "",
+      ],
+      progress: s.surah / 114,
+    };
+  }
+
   const fields = [];
   if (playing && !s.radio && !live) {
-    fields.push({ name: t("panelReciter", lang), value: reciterName(station.currentReciter, lang), inline: true });
+    if (!withCard) fields.push({ name: t("panelReciter", lang), value: reciterName(station.currentReciter, lang), inline: true });
     const next = s.surah >= 114 ? (s.loop ? 1 : null) : s.surah + 1;
     if (next) fields.push({ name: t("panelUpNext", lang), value: surahName(next, lang), inline: true });
   }
@@ -75,6 +100,7 @@ ${t("khutbahSource", lang)}`);
   }
 
   return {
+    card,
     embeds: [embed],
     components: [
       row(
@@ -124,8 +150,9 @@ export class Panels {
    * @param stationFor (serverId, create) => Station
    * @param langOf     (serverId) => language of the server's posts
    */
-  constructor({ client, store, quran, stationFor, langOf, appUrl, log = console }) {
-    Object.assign(this, { client, store, quran, stationFor, langOf, appUrl, log });
+  constructor({ client, store, quran, stationFor, langOf, appUrl, upload = null, log = console }) {
+    Object.assign(this, { client, store, quran, stationFor, langOf, appUrl, upload, log });
+    this.cards = new Map(); // serverId → { key, png }: the card drawn last, drawn again only on change
     this.timers = new Map();
     this.busy = new Map(); // serverId → promise of the edit running now
   }
@@ -134,19 +161,55 @@ export class Panels {
     return this.store.get(serverId, "panel");
   }
 
-  view(serverId) {
+  view(serverId, withCard = false) {
     const cfg = this.config(serverId) ?? {};
     return panelView({
       station: this.stationFor(serverId, false), quran: this.quran, lang: this.langOf(serverId),
-      everyone: !!cfg.everyone, serverId, appUrl: this.appUrl,
+      everyone: !!cfg.everyone, serverId, appUrl: this.appUrl, withCard,
     });
+  }
+
+  /** The view with its "now reciting" card uploaded and shown in the embed (all text if that fails) */
+  async message(serverId) {
+    const plain = () => {
+      const view = this.view(serverId);
+      delete view.card;
+      return view;
+    };
+    if (!this.upload) return plain();
+    const view = this.view(serverId, true);
+    const card = view.card;
+    delete view.card;
+    if (!card) return plain();
+    try {
+      // an uploaded file is attached once: upload for every edit, draw only when it changed
+      const key = JSON.stringify(card);
+      let cached = this.cards.get(serverId);
+      if (cached?.key !== key) {
+        cached = { key, png: render(card) };
+        this.cards.set(serverId, cached);
+      }
+      view.embeds[0].media(await this.upload(cached.png));
+      return view;
+    } catch (error) {
+      this.log.warn(`[${serverId}] panel card: ${error.message}`);
+      return plain();
+    }
   }
 
   /** Post the panel in a channel (the old one, if any, is left alone) and pin it */
   async post(serverId, channelId, everyone = false) {
-    this.store.set(serverId, "panel", { channel: channelId, message: null, everyone });
-    const message = await this.client.send(channelId, this.view(serverId));
-    this.store.patch(serverId, "panel", { message: idOf(message) });
+    // the view reads `everyone` from the settings; the old message stays known until the new one is out
+    const before = this.config(serverId);
+    this.store.set(serverId, "panel", { ...before, channel: channelId, everyone });
+    let message;
+    try {
+      message = await this.client.send(channelId, await this.message(serverId));
+    } catch (error) {
+      if (before) this.store.set(serverId, "panel", before);
+      throw error;
+    }
+    this.store.set(serverId, "panel", { channel: channelId, message: idOf(message), everyone });
     try {
       await this.client.messages.pin(channelId, idOf(message));
     } catch (error) {
@@ -163,6 +226,7 @@ export class Panels {
   }
 
   async refresh(serverId) {
+    clearTimeout(this.timers.get(serverId)); // this edit covers a scheduled one
     const previous = this.busy.get(serverId) ?? Promise.resolve();
     const run = previous.then(() => this.#refresh(serverId)).catch((error) => {
       this.log.warn(`[${serverId}] panel: ${error.message}`);
@@ -176,7 +240,7 @@ export class Panels {
     if (!cfg?.channel) return;
     if (cfg.message) {
       try {
-        await this.client.editMessage(cfg.channel, cfg.message, this.view(serverId));
+        await this.client.editMessage(cfg.channel, cfg.message, await this.message(serverId));
         return;
       } catch (error) {
         // deleted, or the channel is gone: post a new one below

@@ -85,6 +85,7 @@ const panels = new Panels({
   client, store, quran, log, appUrl: APP_URL,
   stationFor: (serverId, create) => stationFor(serverId, create),
   langOf: (serverId) => scheduler.lang(serverId),
+  upload: (png) => client.rest.uploadFile("attachments", png, "now.png", "image/png"),
 });
 
 // ---- stations: one per server --------------------------------------------------------------
@@ -912,7 +913,10 @@ client.component("panel:", guard(async (i) => {
     default:
       return i.deferUpdate();
   }
-  return i.update(panels.view(server));
+  // acknowledge at once, then edit the panel (an ordinary message, not this interaction's answer);
+  // drawing and uploading its card takes a moment
+  await i.deferUpdate();
+  return panels.refresh(server);
 }));
 
 client.modal("panel-surah", guard(async (i) => {
@@ -927,7 +931,8 @@ client.modal("panel-surah", guard(async (i) => {
   if (!station.state.enabled && station.state.channelId) await station.start();
   log.info(`[${server}] panel surah ${n} by ${i.user?.id}`);
   try {
-    await i.update(panels.view(server));
+    await i.deferUpdate();
+    await panels.refresh(server);
   } catch {
     await say(i, t("surahSet", lang, { surah: surahName(n, lang) }));
   }

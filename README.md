@@ -45,6 +45,9 @@ prayer an hour before Maghrib. With `khutbah:true` the voice room plays Saudi Qu
 from a little before Makkah's Dhuhr until the prayer is over (the Friday khutbah and prayer of
 Masjid al-Haram), then goes on with the recitation where it stopped.
 
+**Panel.** The live panel carries a "now reciting" card (the surah's name large, the reciter, how far
+the khatma has come), drawn again only when what plays changes.
+
 **Status.** The bot's status line shows the surah and reciter playing, the live Friday prayer,
 or how many voice rooms it recites in. Zrzur shows bots a status text, not an activity.
 

@@ -13,7 +13,8 @@ import { PrayerTimes, localParts, minutes } from "../src/prayer.js";
 import { normalizeState } from "../src/station.js";
 import { makeQuestion } from "../src/quiz.js";
 import { panelView, findSurah } from "../src/panel.js";
-import { renderCard, render, uiFont, wrap } from "../src/cards.js";
+import { balance, renderCard, render, uiFont, wrap } from "../src/cards.js";
+import { createCanvas } from "@napi-rs/canvas";
 import { isFriday, KHUTBAH_RADIO } from "../src/scheduler.js";
 import { azkarTitle, AZKAR_TITLES } from "../src/azkar-titles.js";
 import { NAME_MEANINGS, nameMeaning } from "../src/names-meanings.js";
@@ -299,4 +300,24 @@ test("commands stay under the 8000-character limit", () => {
     options: ["jumuahShow", "jumuahSetup", "jumuahStop", "channelText", "cityOpt", "country", "role", "khutbah", "private"].map((k) => ({ name: k, description: CMD[k][0], description_localizations: localizations(k) })),
   };
   assert.ok(size(jumuah) < 8000, `jumuah: ${size(jumuah)}`);
+});
+
+test("cards: even lines and the panel's now-reciting card", () => {
+  const g = createCanvas(100, 100).getContext("2d");
+  g.font = '40px "Amiri"';
+  const text = "لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ";
+  const plain = wrap(g, text, 700);
+  const even = balance(g, text, 700, plain);
+  assert.equal(even.length, plain.length);
+  assert.ok(even.at(-1).split(" ").length > 1, "no single word alone on the last line");
+  const station = { state: { enabled: true, channelId: "V", surah: 18, reciter: "alafasy", volume: 80 }, currentReciter: "alafasy", live: null };
+  for (const lang of LANGS) {
+    const view = panelView({ station, quran: null, lang, everyone: false });
+    assert.equal(view.card.kind, "now");
+    assert.equal(view.card.lang, lang);
+    assert.equal(view.card.name.startsWith("سورة"), lang === "ar");
+    assert.ok(render(view.card).subarray(1, 4).toString() === "PNG");
+  }
+  const stopped = panelView({ station: { state: { enabled: false } }, quran: null, lang: "ar" });
+  assert.equal(stopped.card, null);
 });

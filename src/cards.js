@@ -1,8 +1,9 @@
-// Image cards: azkar, duas, ayahs, prayer times, the adhan and Friday, drawn in one style:
-// deep green, a gold frame and an eight-pointed star motif in the margin, ivory text.
-// Flat colours, thin lines, small radii; no gradients, no cross shapes.
-// Arabic is drawn in Amiri (Amiri Quran for the Uthmani text); labels in the server's other
-// languages in Noto Sans, with the system's CJK font for Chinese.
+// Image cards: azkar, duas, ayahs, prayer times, the adhan, Friday and the panel, drawn in one
+// style: deep green, a gold frame with small stars on its corners, a quiet eight-pointed star
+// pattern in the margin, ivory text. Flat colours, no gradients, no cross shapes.
+// Sized for how chat apps show an image (about 300 to 450 px wide): large type, lines of 2 px
+// and more, nothing that only reads when zoomed in. Arabic in Amiri (Amiri Quran for the
+// Uthmani text); other languages in Noto Sans, with the system's CJK font for Chinese.
 import { createCanvas, GlobalFonts } from "@napi-rs/canvas";
 import { fileURLToPath } from "node:url";
 
@@ -13,28 +14,29 @@ GlobalFonts.registerFromPath(`${FONTS}AmiriQuran-Regular.ttf`, "Amiri Quran");
 GlobalFonts.registerFromPath(`${FONTS}NotoSans-Regular.ttf`, "Noto Sans");
 GlobalFonts.registerFromPath(`${FONTS}NotoSans-SemiBold.ttf`, "Noto Sans SemiBold");
 
+/** Calm on the eye: no pure white, a muted gold, greens close to each other */
 export const PALETTE = {
-  bg: "#0C3A2D", // the card
-  motif: "#155241", // the star pattern in the margin
-  panel: "#0F4334", // the page inside the frame
-  tile: "#13503E", // a prayer tile
-  tileNext: "#1B6A51", // the next prayer
-  gold: "#D2AE5A",
-  goldSoft: "#8F7B48",
-  ivory: "#F5EEDC",
-  muted: "#A9C6B7",
+  bg: "#0B362B", // the margin
+  motif: "#114536", // the star pattern, a step lighter than the margin
+  panel: "#0E4033", // the page inside the frame
+  tile: "#134C3D", // a prayer tile
+  tileNext: "#1B6450", // the next prayer
+  gold: "#D6B76E",
+  goldSoft: "#8C7A4C",
+  ivory: "#F4EDDD",
+  muted: "#B5CCBF",
 };
 const C = PALETTE;
 
-const WIDTH = 1200;
-const BAND = 62; // the patterned margin
-const SIDE = 120; // text margin left and right
-const MAX_TEXT_HEIGHT = 1500;
+const WIDTH = 960;
+const BAND = 40; // the patterned margin
+const SIDE = 100; // text margin left and right
+const MAX_TEXT_HEIGHT = 1400;
 const CJK = '"Noto Sans CJK SC", "Microsoft YaHei", "PingFang SC"';
 
 /** A font for labels in a language: Amiri for Arabic, Noto Sans (and CJK) for the rest */
 export function uiFont(lang, size, bold = false) {
-  if (lang === "ar") return `${Math.round(size * 1.12)}px "${bold ? "Amiri Bold" : "Amiri"}"`;
+  if (lang === "ar") return `${Math.round(size * 1.15)}px "${bold ? "Amiri Bold" : "Amiri"}"`;
   // Amiri after Noto Sans for the ﷺ sign; CJK for Chinese
   return `${size}px "${bold ? "Noto Sans SemiBold" : "Noto Sans"}", "Amiri", ${CJK}, sans-serif`;
 }
@@ -56,8 +58,8 @@ export function wrap(g, text, width, cjk = false) {
   // Quran pause marks and the ayah-end sign are written apart: they belong to the word before
   const words = [];
   for (const token of text.split(" ")) {
-    // so is the ayah number in its brackets
-    const attached = /^[\u06D6-\u06ED\u08F0-\u08FF]+$/.test(token) || /^\uFD3F.*\uFD3E$/.test(token);
+    // so are the ayah number in its brackets and the \uFDFA sign
+    const attached = /^[\u06D6-\u06ED\u08F0-\u08FF]+$/.test(token) || /^\uFD3F.*\uFD3E$/.test(token) || /^\uFDFA[.,\u060C]?$/.test(token);
     if (words.length && attached) words[words.length - 1] += ` ${token}`;
     else words.push(token);
   }
@@ -100,19 +102,19 @@ function roundRect(g, x, y, w, h, r) {
   g.closePath();
 }
 
-/** The eight-pointed star (two squares, one turned by 45°) */
+/** The eight-pointed star (two squares, one turned by 45°) as one outline */
 function star(g, cx, cy, r) {
+  const inner = r * 0.7654; // where the two squares cross
   g.beginPath();
-  for (const turn of [0, Math.PI / 4]) {
-    for (let k = 0; k < 4; k++) {
-      const a = turn + Math.PI / 4 + (k * Math.PI) / 2;
-      const x = cx + r * Math.cos(a);
-      const y = cy + r * Math.sin(a);
-      if (k === 0) g.moveTo(x, y);
-      else g.lineTo(x, y);
-    }
-    g.closePath();
+  for (let k = 0; k < 16; k++) {
+    const a = -Math.PI / 2 + (k * Math.PI) / 8;
+    const d = k % 2 === 0 ? r : inner;
+    const x = cx + d * Math.cos(a);
+    const y = cy + d * Math.sin(a);
+    if (k === 0) g.moveTo(x, y);
+    else g.lineTo(x, y);
   }
+  g.closePath();
 }
 
 function diamond(g, cx, cy, r) {
@@ -124,84 +126,127 @@ function diamond(g, cx, cy, r) {
   g.closePath();
 }
 
-/** Background, star pattern in the margin, gold frame and the inner page; returns the context */
+/** Margin with its pattern, the framed page, stars on the frame's corners */
 function base(width, height) {
   const canvas = createCanvas(width, height);
   const g = canvas.getContext("2d");
   g.fillStyle = C.bg;
   g.fillRect(0, 0, width, height);
-  // the pattern, drawn everywhere and then covered by the page
   g.strokeStyle = C.motif;
-  g.lineWidth = 1.5;
-  const step = 52;
-  for (let y = step / 2; y < height + step; y += step) {
-    for (let x = step / 2; x < width + step; x += step) {
-      star(g, x, y, 15);
+  g.lineWidth = 2;
+  const step = 40;
+  for (let y = BAND / 2; y < height; y += step) {
+    for (let x = BAND / 2; x < width; x += step) {
+      star(g, x, y, 11);
       g.stroke();
     }
   }
-  // the page
   g.fillStyle = C.panel;
-  roundRect(g, BAND, BAND, width - BAND * 2, height - BAND * 2, 10);
+  roundRect(g, BAND, BAND, width - BAND * 2, height - BAND * 2, 12);
   g.fill();
   g.strokeStyle = C.gold;
-  g.lineWidth = 2.5;
+  g.lineWidth = 4;
   g.stroke();
   g.strokeStyle = C.goldSoft;
-  g.lineWidth = 1;
-  roundRect(g, BAND + 12, BAND + 12, width - BAND * 2 - 24, height - BAND * 2 - 24, 6);
+  g.lineWidth = 2;
+  roundRect(g, BAND + 12, BAND + 12, width - BAND * 2 - 24, height - BAND * 2 - 24, 8);
   g.stroke();
-  // small gold diamonds on the frame's corners
-  g.fillStyle = C.gold;
   for (const [x, y] of [[BAND, BAND], [width - BAND, BAND], [BAND, height - BAND], [width - BAND, height - BAND]]) {
-    diamond(g, x, y, 10);
+    g.fillStyle = C.bg;
+    star(g, x, y, 17);
+    g.fill();
+    g.fillStyle = C.gold;
+    star(g, x, y, 13);
+    g.fill();
+    g.fillStyle = C.bg;
+    diamond(g, x, y, 4);
     g.fill();
   }
-  // an outer hairline
-  g.strokeStyle = C.goldSoft;
-  g.lineWidth = 1;
-  roundRect(g, 14, 14, width - 28, height - 28, 12);
-  g.stroke();
   return { canvas, g };
 }
 
-/** A gold star over a heading, and the rule under it */
+/** A gold star over a heading */
 function ornament(g, cx, y) {
   g.strokeStyle = C.gold;
-  g.lineWidth = 2;
-  star(g, cx, y, 16);
+  g.lineWidth = 3;
+  star(g, cx, y, 20);
   g.stroke();
   g.fillStyle = C.gold;
-  diamond(g, cx, y, 4);
+  star(g, cx, y, 8);
   g.fill();
 }
 
+/** A rule with a star in the middle and a dot at each end */
 function divider(g, cx, y, half = 150) {
   g.strokeStyle = C.gold;
-  g.lineWidth = 1.5;
+  g.lineWidth = 3;
   g.beginPath();
   g.moveTo(cx - half, y);
-  g.lineTo(cx - 18, y);
-  g.moveTo(cx + 18, y);
+  g.lineTo(cx - 22, y);
+  g.moveTo(cx + 22, y);
   g.lineTo(cx + half, y);
   g.stroke();
   g.fillStyle = C.gold;
-  diamond(g, cx, y, 6);
+  star(g, cx, y, 11);
   g.fill();
+  for (const x of [cx - half, cx + half]) {
+    diamond(g, x, y, 5);
+    g.fill();
+  }
 }
 
-function pill(g, text, cx, cy, font, color = C.gold) {
+function pill(g, text, cx, cy, font) {
   g.font = font;
-  const w = Math.max(120, g.measureText(text).width + 60);
+  const w = Math.max(130, g.measureText(text).width + 70);
+  g.fillStyle = C.tile;
+  roundRect(g, cx - w / 2, cy - 34, w, 68, 10);
+  g.fill();
   g.strokeStyle = C.gold;
-  g.lineWidth = 2;
-  roundRect(g, cx - w / 2, cy - 30, w, 60, 8);
+  g.lineWidth = 3;
   g.stroke();
-  g.fillStyle = color;
+  g.fillStyle = C.gold;
   g.fillText(text, cx, cy + 2);
 }
 
 const png = (canvas) => canvas.toBuffer("image/png");
+
+/** Shorten a single line to fit */
+function fit(g, text, width) {
+  text = String(text ?? "");
+  if (g.measureText(text).width <= width) return text;
+  while (text.length > 1 && g.measureText(`${text}…`).width > width) text = text.slice(0, -1);
+  return `${text}…`;
+}
+
+/** The largest font size from `max` down to `min` at which `text` fits in `maxHeight` */
+function fitText(text, face, max, min, width, maxHeight, leading, cjk = false) {
+  const probe = createCanvas(width, 100).getContext("2d");
+  let size = max;
+  let lines;
+  for (; size >= min; size -= 2) {
+    probe.font = face(size);
+    lines = wrap(probe, text, width, cjk);
+    if (lines.length * size * leading <= maxHeight) break;
+  }
+  size = Math.max(size, min);
+  probe.font = face(size);
+  return { size, lines: balance(probe, text, width, lines, cjk), lineHeight: Math.round(size * leading) };
+}
+
+/**
+ * The same number of lines, but as even as they can be: no single word alone on the last line.
+ * Narrows the width step by step while the text still takes as many lines.
+ */
+export function balance(g, text, width, lines, cjk = false) {
+  if (lines.length < 2) return lines;
+  let best = lines;
+  for (let w = width - 10; w > width * 0.6; w -= 10) {
+    const tried = wrap(g, text, w, cjk);
+    if (tried.length !== lines.length) break;
+    best = tried;
+  }
+  return best;
+}
 
 /**
  * A dhikr, a dua or an ayah.
@@ -214,38 +259,25 @@ const png = (canvas) => canvas.toBuffer("image/png");
 export function renderCard({ text, title = null, note = null, badge = null, quran = false }) {
   const body = quran ? String(text).trim() : tidy(text);
   const face = quran ? "Amiri Quran" : "Amiri";
-  const probe = createCanvas(WIDTH, 100).getContext("2d");
-  probe.direction = "rtl";
-
-  // the largest size at which the whole text fits
-  let size = 52;
-  let lines;
-  let lineHeight;
-  for (; size >= 26; size -= 2) {
-    probe.font = `${size}px "${face}"`;
-    lines = wrap(probe, body, WIDTH - SIDE * 2);
-    lineHeight = Math.round(size * (quran ? 2.15 : 1.85));
-    if (lines.length * lineHeight <= MAX_TEXT_HEIGHT) break;
-  }
-
-  const top = title ? 250 : 150;
+  const { size, lines, lineHeight } = fitText(
+    body, (n) => `${n}px "${face}"`, 64, 34, WIDTH - SIDE * 2, MAX_TEXT_HEIGHT, quran ? 2.05 : 1.8,
+  );
+  const top = title ? 262 : 150;
   const textHeight = lines.length * lineHeight;
-  const bottom = (note ? 70 : 0) + (badge ? 90 : 0) + 110;
-  const height = Math.max(560, top + textHeight + bottom);
+  const bottom = (note ? 70 : 0) + (badge ? 96 : 0) + 104;
+  const height = Math.max(540, top + textHeight + bottom);
   const { canvas, g } = base(WIDTH, height);
   const cx = WIDTH / 2;
   g.direction = "rtl";
   g.textAlign = "center";
   g.textBaseline = "middle";
 
+  ornament(g, cx, 98);
   if (title) {
-    ornament(g, cx, 122);
     g.fillStyle = C.gold;
-    g.font = '44px "Amiri Bold"';
-    g.fillText(title, cx, 172);
-    divider(g, cx, 218);
-  } else {
-    ornament(g, cx, 116);
+    g.font = `${title.length > 28 ? 46 : 54}px "Amiri Bold"`;
+    g.fillText(fit(g, title, WIDTH - SIDE * 2), cx, 176);
+    divider(g, cx, 232);
   }
 
   const free = height - top - bottom;
@@ -259,12 +291,12 @@ export function renderCard({ text, title = null, note = null, badge = null, qura
 
   if (note) {
     g.fillStyle = C.muted;
-    g.font = '30px "Amiri"';
-    g.fillText(note, cx, height - (badge ? 210 : 122));
+    g.font = '38px "Amiri"';
+    g.fillText(note, cx, height - (badge ? 214 : 116));
   }
   if (badge) {
     g.direction = "ltr";
-    pill(g, badge, cx, height - 140, '34px "Amiri Bold"');
+    pill(g, badge, cx, height - 136, '40px "Noto Sans SemiBold"');
   }
   return png(canvas);
 }
@@ -276,27 +308,28 @@ export function renderCard({ text, title = null, note = null, badge = null, qura
 export function renderPrayerCard({ lang, title, subtitle, rows, nextLine }) {
   const rtl = lang === "ar";
   const cols = 3;
-  const tileH = 178;
-  const gap = 26;
-  const inner = WIDTH - SIDE * 2 + 40;
+  const tileH = 196;
+  const gap = 22;
+  const inner = WIDTH - (BAND + 40) * 2;
   const tileW = (inner - gap * (cols - 1)) / cols;
-  const gridTop = 300;
+  const gridTop = subtitle ? 300 : 250;
   const gridRows = Math.ceil(rows.length / cols);
-  const height = gridTop + gridRows * tileH + (gridRows - 1) * gap + (nextLine ? 210 : 140);
+  const height = gridTop + gridRows * tileH + (gridRows - 1) * gap + (nextLine ? 196 : 110);
   const { canvas, g } = base(WIDTH, height);
   const cx = WIDTH / 2;
-  g.direction = rtl ? "rtl" : "ltr";
+  const dir = rtl ? "rtl" : "ltr";
+  g.direction = dir;
   g.textAlign = "center";
   g.textBaseline = "middle";
 
-  ornament(g, cx, 122);
+  ornament(g, cx, 98);
   g.fillStyle = C.gold;
-  g.font = uiFont(lang, 44, true);
-  g.fillText(fit(g, title, inner), cx, 178);
+  g.font = uiFont(lang, 52, true);
+  g.fillText(fit(g, title, inner), cx, 176);
   if (subtitle) {
     g.fillStyle = C.muted;
-    g.font = uiFont(lang, 27);
-    g.fillText(fit(g, subtitle, inner), cx, 234);
+    g.font = uiFont(lang, 32);
+    g.fillText(fit(g, subtitle, inner), cx, 238);
   }
 
   const left = (WIDTH - inner) / 2;
@@ -306,60 +339,59 @@ export function renderPrayerCard({ lang, title, subtitle, rows, nextLine }) {
     const x = rtl ? left + (cols - 1 - col) * (tileW + gap) : left + col * (tileW + gap);
     const y = gridTop + line * (tileH + gap);
     g.fillStyle = r.next ? C.tileNext : C.tile;
-    roundRect(g, x, y, tileW, tileH, 8);
+    roundRect(g, x, y, tileW, tileH, 12);
     g.fill();
     g.strokeStyle = r.next ? C.gold : C.goldSoft;
-    g.lineWidth = r.next ? 2.5 : 1;
+    g.lineWidth = r.next ? 4 : 2;
     g.stroke();
     g.fillStyle = r.next ? C.gold : C.muted;
-    g.font = uiFont(lang, 30, r.next);
-    g.fillText(fit(g, r.label, tileW - 30), x + tileW / 2, y + 52);
+    g.font = uiFont(lang, 36, true);
+    g.fillText(fit(g, r.label, tileW - 30), x + tileW / 2, y + 58);
     g.fillStyle = C.ivory;
-    g.font = '60px "Noto Sans SemiBold"';
     g.direction = "ltr";
-    g.fillText(r.time, x + tileW / 2, y + 116);
-    g.direction = rtl ? "rtl" : "ltr";
-    if (r.next) {
-      g.fillStyle = C.gold;
-      diamond(g, x + tileW / 2, y + tileH - 16, 5);
-      g.fill();
-    }
+    g.font = '72px "Noto Sans SemiBold"';
+    g.fillText(r.time, x + tileW / 2, y + 132);
+    g.direction = dir;
   });
 
   if (nextLine) {
-    const y = height - 152;
-    divider(g, cx, y - 34, 110);
+    const y = height - 150;
+    divider(g, cx, y - 30, 120);
     g.fillStyle = C.ivory;
-    g.font = uiFont(lang, 32, true);
-    g.fillText(fit(g, nextLine, inner), cx, y + 18);
+    g.font = uiFont(lang, 38, true);
+    g.fillText(fit(g, nextLine, inner), cx, y + 28);
   }
   return png(canvas);
 }
 
-/** "It is time for the Asr prayer": the adhan notice */
+/** "Time for prayer: Asr": the adhan notice */
 export function renderAdhanCard({ lang, kicker, prayer, time, place }) {
   const height = 640;
   const { canvas, g } = base(WIDTH, height);
   const cx = WIDTH / 2;
-  g.direction = lang === "ar" ? "rtl" : "ltr";
+  const dir = lang === "ar" ? "rtl" : "ltr";
+  const width = WIDTH - SIDE * 2;
+  g.direction = dir;
   g.textAlign = "center";
   g.textBaseline = "middle";
-  ornament(g, cx, 128);
+  ornament(g, cx, 100);
   g.fillStyle = C.muted;
-  g.font = uiFont(lang, 34);
-  g.fillText(fit(g, kicker, WIDTH - SIDE * 2), cx, 196);
+  g.font = uiFont(lang, 40);
+  g.fillText(fit(g, kicker, width), cx, 178);
   g.fillStyle = C.gold;
-  g.font = uiFont(lang, 96, true);
-  g.fillText(fit(g, prayer, WIDTH - SIDE * 2), cx, 300);
-  divider(g, cx, 392);
-  g.fillStyle = C.ivory;
-  g.direction = "ltr";
-  g.font = '58px "Noto Sans SemiBold"';
-  g.fillText(time, cx, 460);
-  g.direction = lang === "ar" ? "rtl" : "ltr";
+  g.font = uiFont(lang, 120, true);
+  g.fillText(fit(g, prayer, width), cx, 290);
+  divider(g, cx, 384);
+  if (time) {
+    g.fillStyle = C.ivory;
+    g.direction = "ltr";
+    g.font = '72px "Noto Sans SemiBold"';
+    g.fillText(time, cx, 456);
+    g.direction = dir;
+  }
   g.fillStyle = C.muted;
-  g.font = uiFont(lang, 32);
-  g.fillText(fit(g, place, WIDTH - SIDE * 2), cx, 530);
+  g.font = uiFont(lang, 40);
+  g.fillText(fit(g, place, width), cx, time ? 534 : 470);
   return png(canvas);
 }
 
@@ -369,37 +401,43 @@ export function renderListCard({ lang, title, subtitle = null, items, closing = 
   const cjk = lang === "zh-Hans";
   const probe = createCanvas(WIDTH, 100).getContext("2d");
   probe.direction = rtl ? "rtl" : "ltr";
-  const textWidth = WIDTH - SIDE * 2 - 50;
-  const size = 34;
-  const lineHeight = Math.round(size * (rtl ? 1.75 : 1.5));
+  const size = 42;
+  const textWidth = WIDTH - SIDE * 2 - 52;
+  const lineHeight = Math.round(size * (rtl ? 1.7 : 1.45));
   probe.font = uiFont(lang, size);
   const blocks = items.map((item) => wrap(probe, item, textWidth, cjk));
-  const listHeight = blocks.reduce((sum, b) => sum + b.length * lineHeight + 26, 0);
-  const top = subtitle ? 300 : 260;
-  const height = top + listHeight + (closing ? 170 : 110);
+  // the list as one block in the middle: as wide as its longest line
+  const widest = Math.max(...blocks.flat().map((l) => probe.measureText(l).width));
+  const blockWidth = widest + 52;
+  const gapBetween = 24;
+  const listHeight = blocks.reduce((sum, b) => sum + b.length * lineHeight + gapBetween, -gapBetween);
+  const top = subtitle ? 306 : 262;
+  probe.font = uiFont(lang, 38, true);
+  const closingLines = closing ? wrap(probe, closing, WIDTH - SIDE * 2, cjk).slice(0, 2) : [];
+  const closingHeight = closingLines.length * 54;
+  const height = top + listHeight + (closing ? 160 + closingHeight : 120);
   const { canvas, g } = base(WIDTH, height);
   const cx = WIDTH / 2;
   g.direction = rtl ? "rtl" : "ltr";
   g.textBaseline = "middle";
   g.textAlign = "center";
-  ornament(g, cx, 122);
+  ornament(g, cx, 98);
   g.fillStyle = C.gold;
-  g.font = uiFont(lang, 48, true);
-  g.fillText(fit(g, title, WIDTH - SIDE * 2), cx, 180);
-  divider(g, cx, 232);
+  g.font = uiFont(lang, 58, true);
+  g.fillText(fit(g, title, WIDTH - SIDE * 2), cx, 178);
   if (subtitle) {
     g.fillStyle = C.muted;
-    g.font = uiFont(lang, 28);
-    g.fillText(fit(g, subtitle, WIDTH - SIDE * 2), cx, 270);
+    g.font = uiFont(lang, 34);
+    g.fillText(fit(g, subtitle, WIDTH - SIDE * 2), cx, 242);
   }
 
   g.textAlign = rtl ? "right" : "left";
-  const edge = rtl ? WIDTH - SIDE : SIDE;
-  const textX = rtl ? edge - 46 : edge + 46;
-  let y = top + 10 + lineHeight / 2;
+  const edge = rtl ? cx + blockWidth / 2 : cx - blockWidth / 2;
+  const textX = rtl ? edge - 52 : edge + 52;
+  let y = top + lineHeight / 2;
   for (const lines of blocks) {
     g.fillStyle = C.gold;
-    diamond(g, rtl ? edge - 12 : edge + 12, y, 8);
+    star(g, rtl ? edge - 14 : edge + 14, y, 11);
     g.fill();
     g.fillStyle = C.ivory;
     g.font = uiFont(lang, size);
@@ -407,30 +445,72 @@ export function renderListCard({ lang, title, subtitle = null, items, closing = 
       g.fillText(line, textX, y);
       y += lineHeight;
     }
-    y += 26;
+    y += gapBetween;
   }
   if (closing) {
     g.textAlign = "center";
-    divider(g, cx, height - 168, 110);
+    let cy = height - 104 - closingHeight + 27;
+    divider(g, cx, cy - 50, 120);
     g.fillStyle = C.gold;
-    g.font = uiFont(lang, 32, true);
-    g.fillText(fit(g, closing, WIDTH - SIDE * 2), cx, height - 120);
+    g.font = uiFont(lang, 38, true);
+    for (const line of closingLines) {
+      g.fillText(fit(g, line, WIDTH - SIDE * 2), cx, cy);
+      cy += 54;
+    }
   }
   return png(canvas);
 }
 
-/** Shorten a single line to fit */
-function fit(g, text, width) {
-  text = String(text ?? "");
-  if (g.measureText(text).width <= width) return text;
-  while (text.length > 1 && g.measureText(`${text}…`).width > width) text = text.slice(0, -1);
-  return `${text}…`;
+/**
+ * What the voice room plays now, for the panel: the surah's name large, under it the reciter.
+ * @param heading  a short line over the name ("Now reciting"), in the server's language
+ * @param name     the surah's name (Arabic "سورة الكهف" on Arabic servers)
+ * @param lines    up to two short lines under it (reciter; ayahs and place)
+ */
+export function renderNowCard({ lang, heading, name, lines = [], progress = null }) {
+  const height = progress === null ? 560 : 610;
+  const { canvas, g } = base(WIDTH, height);
+  const cx = WIDTH / 2;
+  const dir = lang === "ar" ? "rtl" : "ltr";
+  const width = WIDTH - SIDE * 2;
+  g.direction = dir;
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  ornament(g, cx, 98);
+  g.fillStyle = C.muted;
+  g.font = uiFont(lang, 36);
+  g.fillText(fit(g, heading, width), cx, 166);
+  g.fillStyle = C.gold;
+  g.font = lang === "ar" ? '96px "Amiri Bold"' : uiFont(lang, 80, true);
+  g.fillText(fit(g, name, width), cx, 260);
+  divider(g, cx, 346);
+  g.fillStyle = C.ivory;
+  g.font = uiFont(lang, 40, true);
+  if (lines[0]) g.fillText(fit(g, lines[0], width), cx, 408);
+  g.fillStyle = C.muted;
+  g.font = uiFont(lang, 32);
+  if (lines[1]) g.fillText(fit(g, lines[1], width), cx, 462);
+  if (progress !== null) {
+    // where in the Quran: surah n of 114, as a bar
+    const barW = width - 80;
+    const x = cx - barW / 2;
+    g.fillStyle = C.tile;
+    roundRect(g, x, height - 104, barW, 10, 5);
+    g.fill();
+    g.fillStyle = C.gold;
+    const done = Math.max(10, barW * Math.min(1, Math.max(0, progress)));
+    if (dir === "rtl") roundRect(g, x + barW - done, height - 104, done, 10, 5);
+    else roundRect(g, x, height - 104, done, 10, 5);
+    g.fill();
+  }
+  return png(canvas);
 }
 
-/** Any card a view describes: { kind: "prayer" | "adhan" | "list" } or a text card */
+/** Any card a view describes: { kind: "prayer" | "adhan" | "list" | "now" } or a text card */
 export function render(card) {
   if (card.kind === "prayer") return renderPrayerCard(card);
   if (card.kind === "adhan") return renderAdhanCard(card);
   if (card.kind === "list") return renderListCard(card);
+  if (card.kind === "now") return renderNowCard(card);
   return renderCard(card);
 }
