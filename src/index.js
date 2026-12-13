@@ -23,6 +23,8 @@ import { Quizzes } from "./quiz.js";
 import { Panels, findSurah } from "./panel.js";
 import { render as renderAnyCard } from "./cards.js";
 import { BOT, DailyVideos, videoConfig } from "./daily.js";
+import { buildHome } from "./home.js";
+import { Submissions } from "./submissions.js";
 import { Footage } from "./footage.js";
 import { platforms } from "./social.js";
 import { findRadios, findReciters, hasSurah, knownReciter, loadCatalogue, looseName, radio, radioLabel, reciterFor, surahUrl } from "./reciters.js";
@@ -93,7 +95,19 @@ const daily = new DailyVideos({
   footage: new Footage({ dir: join(DATA_DIR, "footage"), assets: fileURLToPath(new URL("../assets/", import.meta.url)), log }),
   // TikTok replaces the refresh token at each use: the latest is kept in the database
   platforms: platforms(env, { tiktok: { tokens: { get: () => store.get(BOT, "tiktok-refresh"), set: (v) => store.set(BOT, "tiktok-refresh", v) } } }),
+  uiLang: () => (HOME ? scheduler.lang(HOME) : STATUS_LANG),
 });
+// The bot's own Quran server, built by the bot (src/home.js); a person creates it and adds the bot
+const HOME = env.QURAN_HOME_SERVER || null;
+// Videos members send in a server's inbox room become Quran videos (src/submissions.js)
+const submissions = new Submissions({
+  client, store, quran, log, ffmpeg: FFMPEG, ffprobe: env.FFPROBE_PATH ?? "ffprobe",
+  work: join(DATA_DIR, "submissions"),
+  langOf: (serverId) => scheduler.lang(serverId),
+  canManage: (i) => canManage(i),
+  brand: videoConfig(env).brand, videoLang: videoConfig(env).lang,
+});
+client.onMessage((message) => void submissions.onMessage(message).catch((error) => log.warn(`submission: ${error.message}`)));
 const panels = new Panels({
   client, store, quran, log, appUrl: APP_URL,
   stationFor: (serverId, create) => stationFor(serverId, create),
@@ -881,6 +895,7 @@ async function lockRooms(server, textId, voiceId) {
 }
 
 client.component("video:", guard((i) => daily.onButton(i, canManage)));
+client.component("sub:", guard((i) => submissions.onButton(i)));
 
 client.component("panel:", guard(async (i) => {
   const lang = langOf(i);
@@ -1018,7 +1033,21 @@ void showStatus();
   names = await loadNames({ cacheDir: CACHE_DIR, log });
   scheduler.start();
   panels.refreshAll();
+  if (HOME) {
+    try {
+      const home = await buildHome({ client, store, server: HOME, me: client.user?._id ?? client.user?.id, panels, stationFor, log });
+      // the daily video is reviewed and shown in the home server unless .env names other rooms
+      daily.config.review ??= home.channels.dailyReview ?? null;
+      daily.config.gallery = home.channels.videos ?? null;
+      daily.config.reviewRole = home.role ?? null;
+    } catch (error) {
+      log.error(`home server ${HOME}: ${error.message}`);
+    }
+  }
   daily.start();
+  setInterval(() => {
+    for (const { server } of store.all("submissions")) void submissions.expire(server);
+  }, 3_600_000);
 })();
 
 let stopping = false;

@@ -61,14 +61,14 @@ test("review buttons: only reviewers; publish goes to every platform and is reco
   await daily.onButton(button("U1"), () => false);
   assert.equal(published.length, 1);
   assert.equal(published[0].caption, "cap");
-  assert.match(sent.at(-1).m.content, /tiktok: P1 \(private until TikTok audits the app\)/);
+  assert.match(sent.at(-1).m.content, /tiktok: P1 \(خاص حتى يراجع تيك توك التطبيق\)/);
   const state = store.get(BOT, "videos");
   assert.equal(Object.keys(state.pending).length, 0);
   assert.equal(state.history[0].passage, "94:5-8");
   assert.equal(await stat(file).then(() => true, () => false), false, "the file goes once published");
 
   await daily.onButton(button("U1"), () => false);
-  assert.match(updates.at(-1)[1].content, /no longer waiting/, "a second press does nothing");
+  assert.match(updates.at(-1)[1].content, /لم يعد بانتظار المراجعة/, "a second press does nothing");
 });
 
 test("off until there is somewhere to send the video", () => {

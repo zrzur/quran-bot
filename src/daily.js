@@ -12,7 +12,7 @@ import { makeVideo, VIDEO_RECITERS } from "./video.js";
 import { THEMES } from "./footage.js";
 import { PASSAGES, passageId } from "./passages.js";
 import { publishEverywhere } from "./social.js";
-import { surahName } from "./i18n.js";
+import { surahName, t } from "./i18n.js";
 
 export const BOT = "_bot";
 const KEY = "videos";
@@ -75,15 +75,15 @@ export function titleFor(surah, from, to, reciter, lang = "en") {
 }
 
 export class DailyVideos {
-  constructor({ client, store, quran, footage, platforms = [], config = videoConfig(), work, log = console, ffmpeg, ffprobe, now = () => new Date() }) {
-    Object.assign(this, { client, store, quran, footage, platforms, config, work, log, ffmpeg, ffprobe, now });
+  constructor({ client, store, quran, footage, platforms = [], config = videoConfig(), work, log = console, ffmpeg, ffprobe, now = () => new Date(), uiLang = () => "ar" }) {
+    Object.assign(this, { client, store, quran, footage, platforms, config, work, log, ffmpeg, ffprobe, now, uiLang });
     this.busy = false;
     this.timer = null;
   }
 
   /** On when it can do something with what it makes */
   get enabled() {
-    return this.config.times.length > 0 && Boolean(this.config.review || (this.config.auto && this.platforms.length));
+    return this.config.times.length > 0 && Boolean(this.config.review || (this.config.auto && (this.platforms.length || this.config.gallery)));
   }
 
   get state() {
@@ -180,14 +180,15 @@ export class DailyVideos {
   /** The review message: the video, its caption, the buttons */
   async #ask(entry) {
     const data = await readFile(entry.file);
-    const where = this.platforms.map((p) => p.name).join(", ") || "no platform set yet";
+    const lang = this.uiLang();
+    const where = [...(this.config.gallery ? ["Zrzur"] : []), ...this.platforms.map((p) => p.name)].join(", ") || t("vidNoPlatform", lang);
     const row = new ActionRowBuilder().addComponents(
-      new ButtonBuilder().setCustomId(`video:publish:${entry.id}`).setLabel(`Publish (${where})`).setStyle(ButtonStyle.Success).setDisabled(!this.platforms.length),
-      new ButtonBuilder().setCustomId(`video:again:${entry.id}`).setLabel("Make another").setStyle(ButtonStyle.Secondary),
-      new ButtonBuilder().setCustomId(`video:skip:${entry.id}`).setLabel("Skip").setStyle(ButtonStyle.Danger),
+      new ButtonBuilder().setCustomId(`video:publish:${entry.id}`).setLabel(t("vidPublish", lang, { where })).setStyle(ButtonStyle.Success).setDisabled(!this.platforms.length && !this.config.gallery),
+      new ButtonBuilder().setCustomId(`video:again:${entry.id}`).setLabel(t("vidAnother", lang)).setStyle(ButtonStyle.Secondary),
+      new ButtonBuilder().setCustomId(`video:skip:${entry.id}`).setLabel(t("vidSkip", lang)).setStyle(ButtonStyle.Danger),
     );
     const sent = await this.client.messages.send(this.config.review, {
-      content: `**Quran video for today** · ${passageId([entry.surah, entry.from, entry.to])} · ${VIDEO_RECITERS[entry.reciter]} · ${entry.seconds.toFixed(0)} s\n\n${entry.caption}`,
+      content: `**${t("vidToday", lang)}** · ${passageId([entry.surah, entry.from, entry.to])} · ${VIDEO_RECITERS[entry.reciter]} · ${entry.seconds.toFixed(0)} s\n\n${entry.caption}`,
       files: [{ name: `quran-${entry.surah}-${entry.from}.mp4`, data }],
       components: [row],
     });
@@ -204,6 +205,18 @@ export class DailyVideos {
     delete state.pending[id];
     this.save(state);
     const results = await publishEverywhere(this.platforms, { file: entry.file, caption: entry.caption, title: entry.title, tags: ["Quran", "القرآن", "Islam", "تلاوة"] });
+    // and in the bot's own server, in its videos room
+    if (this.config.gallery) {
+      try {
+        const sent = await this.client.messages.send(this.config.gallery, {
+          content: entry.caption.split("\n#")[0].trim(),
+          files: [{ name: `quran-${entry.surah}-${entry.from}.mp4`, data: await readFile(entry.file) }],
+        });
+        results.unshift({ platform: "Zrzur", ok: true, id: sent?._id ?? null, url: `<#${this.config.gallery}>` });
+      } catch (error) {
+        results.unshift({ platform: "Zrzur", ok: false, error: error.message });
+      }
+    }
     for (const r of results) {
       if (r.ok) this.log.info?.(`daily video ${id}: on ${r.platform} ${r.url ?? r.id}${r.privacy ? ` (${r.privacy})` : ""}`);
       else this.log.error?.(`daily video ${id}: ${r.platform} failed: ${r.error}`);
@@ -226,20 +239,24 @@ export class DailyVideos {
     return true;
   }
 
-  /** May this person press the review buttons? */
+  /** May this person press the review buttons? The listed reviewers, or the reviewer role, or Manage Channel */
   mayReview(i, canManage) {
-    return this.config.reviewers.length ? this.config.reviewers.includes(i.user?.id) : canManage(i);
+    if (this.config.reviewers.length) return this.config.reviewers.includes(i.user?.id);
+    const roles = i.member?.roles ?? [];
+    return Boolean(this.config.reviewRole && [...(roles.cache?.keys?.() ?? roles)].includes(this.config.reviewRole)) || canManage(i);
   }
 
   /** The review buttons: video:publish|again|skip:<id> */
   async onButton(i, canManage) {
     const [, action, id] = String(i.customId).split(":");
-    if (!this.mayReview(i, canManage)) return i.reply({ content: "Only the video reviewers can do this.", ephemeral: true });
+    const lang = this.uiLang();
+    if (!this.mayReview(i, canManage)) return i.reply({ content: t("vidReviewersOnly", lang), ephemeral: true });
     const entry = this.state.pending[id];
-    if (!entry) return i.update({ components: [], content: `${i.message?.content ?? ""}\n\n_This video is no longer waiting._` });
+    const who = `<@${i.user.id}>`;
+    if (!entry) return i.update({ components: [], content: `${i.message?.content ?? ""}\n\n_${t("vidGone", lang)}_` });
     if (action === "skip") {
       await this.skip(id);
-      return i.update({ components: [], content: `${i.message?.content ?? ""}\n\n**Skipped** by <@${i.user.id}>.` });
+      return i.update({ components: [], content: `${i.message?.content ?? ""}\n\n**${t("vidSkipped", lang, { user: who })}**` });
     }
     if (action === "again") {
       // the footage was the likely reason: never again
@@ -249,15 +266,15 @@ export class DailyVideos {
         this.save(state);
       }
       await this.skip(id);
-      await i.update({ components: [], content: `${i.message?.content ?? ""}\n\n**Another one is being made** (asked by <@${i.user.id}>)…` });
+      await i.update({ components: [], content: `${i.message?.content ?? ""}\n\n**${t("vidMaking", lang, { user: who })}**` });
       void this.run("another");
       return;
     }
     if (action === "publish") {
-      await i.update({ components: [], content: `${i.message?.content ?? ""}\n\n**Publishing…** (<@${i.user.id}>)` });
+      await i.update({ components: [], content: `${i.message?.content ?? ""}\n\n**${t("vidPublishing", lang, { user: who })}**` });
       const results = (await this.publish(id)) ?? [];
-      const lines = results.map((r) => (r.ok ? `✓ ${r.platform}: ${r.url ?? r.id}${r.privacy === "SELF_ONLY" ? " (private until TikTok audits the app)" : ""}` : `✗ ${r.platform}: ${r.error.slice(0, 200)}`));
-      await this.client.messages.send(this.config.review, { content: lines.join("\n") || "No platform is set.", replyTo: entry.message ? [{ id: entry.message }] : undefined }).catch((error) => this.log.warn?.(`daily video report: ${error.message}`));
+      const lines = results.map((r) => (r.ok ? `✓ ${r.platform}: ${r.url ?? r.id}${r.privacy === "SELF_ONLY" ? ` (${t("vidPrivate", lang)})` : ""}` : `✗ ${r.platform}: ${r.error.slice(0, 200)}`));
+      await this.client.messages.send(this.config.review, { content: lines.join("\n") || t("vidNoPlatform", lang), replyTo: entry.message ? [{ id: entry.message }] : undefined }).catch((error) => this.log.warn?.(`daily video report: ${error.message}`));
     }
   }
 

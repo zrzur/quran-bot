@@ -37,8 +37,8 @@ no other). In direct messages the bot follows the person's app language.
 azkar, adhan notices and the Friday posts) come as a picture: the text in the calm sky of a nature
 photo, the meaning in the server's language under the ayah, the reference in brackets and the
 surah or the post's name at the foot. The adhan's photo follows the hour. Commands and the panel
-answer in text. Arabic is set in Amiri (Amiri Quran for the Uthmani text), the other languages in
-Noto Sans (Noto Sans CJK for Chinese, installed in the Docker image). Photos: `assets/photos`
+answer in text. Arabic is set in Amiri (Scheherazade New for the Uthmani text: it places every mark), the
+other languages in Noto Sans (Noto Serif for the meanings on the videos) (Noto Sans CJK for Chinese, installed in the Docker image). Photos: `assets/photos`
 (Unsplash licence, listed in its README).
 
 **Friday.** `/jumuah setup` posts in a channel, at the city's times: Surat Al-Kahf half an hour
@@ -167,7 +167,7 @@ the developer apps are made by a person; the keys go into `.env`, never into a c
 
 ## Sources
 
-Read from these services; nothing of them is shipped with the bot except the Amiri and Noto Sans fonts (SIL Open Font License, `assets/fonts/OFL.txt`, `OFL-NotoSans.txt`). Texts are downloaded once
+Read from these services; nothing of them is shipped with the bot except the fonts Amiri, Scheherazade New (SIL Global), Noto Sans and Noto Serif, all under the SIL Open Font License 1.1 (`assets/fonts/OFL.txt`, `OFL-ScheherazadeNew.txt`, `OFL-NotoSans.txt`, `OFL-NotoSerif.txt`). Texts are downloaded once
 and kept in the data folder.
 
 | What | From |
@@ -189,6 +189,21 @@ mp3quran.net MP3 ──► FFmpeg (48 kHz mono PCM) ──► @livekit/rtc-node 
              @zrzur/sdk: sign-in, slash commands, buttons, forms, posts, status, voice ticket
 ```
 
+## The Quran server
+
+A bot cannot create a server. Create one on Zrzur, add the bot with Manage Channels and Manage
+Roles, and put the server id in `QURAN_HOME_SERVER`. At every start the bot builds what is missing:
+the rooms (welcome, Quran videos, ayah of the day, azkar, duas, prayer times; send a video, member
+videos, chat, quiz; the recitation panel and its voice room; two hidden review rooms), a "Video
+reviewer" role, and the features (ayahs, azkar, duas, the adhan and Friday posts for Makkah, the
+24-hour recitation). The daily video is reviewed there and posted in its videos room as well as on
+the social accounts.
+
+**Member videos.** In the "send a video" room members post their own clips (4 s to 2 min, up to
+100 MB, three a day). The bot removes the sound, lays a recitation and the ayahs on the clip, and
+sends it to the review room: Approve and post, Other ayahs, Reject. Approved videos go to the
+member videos room with the sender named. Member videos never go to the social accounts.
+
 | File | |
 |---|---|
 | `src/index.js` | commands, buttons and start-up |
@@ -197,7 +212,9 @@ mp3quran.net MP3 ──► FFmpeg (48 kHz mono PCM) ──► @livekit/rtc-node 
 | `src/social.js` | publishing on YouTube, TikTok and Instagram |
 | `src/daily.js` | the daily videos: schedule, review buttons, publishing, history |
 | `src/passages.js` | the passages of the daily videos |
-| `src/cards.js` | image posts (@napi-rs/canvas; Amiri and Noto Sans in `assets/fonts`, SIL OFL; photos in `assets/photos`) |
+| `src/submissions.js` | member videos: a clip sent in the inbox room becomes a Quran video, reviewed, then posted in the gallery |
+| `src/home.js` | builds the bot's own Quran server (`QURAN_HOME_SERVER`): rooms, reviewer role, features, welcome |
+| `src/cards.js` | image posts (@napi-rs/canvas; Amiri, Scheherazade New, Noto Sans and Noto Serif in `assets/fonts`, SIL OFL; photos in `assets/photos`) |
 | `src/azkar-titles.js`, `src/names-meanings.js` | chapter titles and name meanings in six languages |
 | `src/panel.js` | the live panel: its view, posting, pinning and updating |
 | `src/station.js` | one voice station per server: joins, plays, moves on, rejoins, skips a surah that fails five times |
