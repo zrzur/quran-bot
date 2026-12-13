@@ -73,3 +73,37 @@ export const THEMED = {
   clouds: [[30, 48, 48], [13, 12, 13], [24, 43, 43], [7, 57, 57], [35, 9, 9]],
   light: [[93, 1, 5], [91, 1, 4], [89, 1, 4], [24, 35, 35]],
 };
+
+/**
+ * Ayahs for the Hijri month (Maher, 2026-12-14: "each month, ayahs that suit it, to post"):
+ * months by number (1 Muharram … 12 Dhu al-Hijjah). The sacred months (1, 7, 11, 12) share
+ * At-Tawbah 36. Each a whole meaning, as above.
+ */
+export const MONTHLY = {
+  1: [[9, 36, 36], [9, 40, 40], [26, 61, 63], [8, 30, 30]], // Muharram: the sacred months, the Hijra, Musa and the sea (Ashura)
+  2: [[2, 155, 157], [9, 51, 51], [94, 5, 6], [3, 173, 173]], // Safar: patience and trust
+  3: [[21, 107, 107], [33, 21, 21], [33, 56, 56], [68, 4, 4], [9, 128, 128]], // Rabi al-Awwal: the Prophet ﷺ
+  4: [[2, 152, 152], [13, 28, 28], [33, 41, 42], [3, 191, 191]], // Rabi al-Akhir: remembrance
+  5: [[39, 53, 53], [2, 186, 186], [40, 60, 60], [3, 133, 133]], // Jumada al-Ula: mercy and du'a
+  6: [[3, 190, 191], [2, 286, 286], [67, 1, 2], [57, 20, 21]], // Jumada al-Akhirah: reflection
+  7: [[9, 36, 36], [17, 1, 1], [53, 13, 18], [2, 285, 285]], // Rajab: a sacred month, Al-Isra and Al-Mi'raj
+  8: [[2, 183, 184], [33, 56, 56], [2, 186, 186], [3, 133, 133]], // Sha'ban: getting ready for Ramadan
+  9: [[2, 183, 183], [2, 185, 185], [97, 1, 5], [44, 3, 4], [2, 186, 186]], // Ramadan
+  10: [[2, 185, 185], [14, 7, 7], [16, 97, 97], [3, 8, 8]], // Shawwal: Eid, gratitude, keeping on
+  11: [[9, 36, 36], [22, 27, 27], [3, 96, 97], [2, 125, 125]], // Dhu al-Qa'dah: a sacred month, the call to Hajj
+  12: [[22, 27, 28], [2, 197, 197], [2, 203, 203], [22, 37, 37], [2, 201, 201]], // Dhu al-Hijjah: Hajj, Arafah, the sacrifice
+};
+
+/** Ayahs of rain, snow and winter, for the night videos in December to February */
+export const WINTER = [[30, 48, 48], [7, 57, 57], [50, 9, 11], [25, 48, 49], [24, 43, 43], [2, 164, 164], [30, 50, 50]];
+
+/** The Hijri month of a date, 1–12 (Umm al-Qura) */
+export function hijriMonth(date = new Date()) {
+  return Number(new Intl.DateTimeFormat("en-u-ca-islamic-umalqura", { month: "numeric" }).formatToParts(date).find((p) => p.type === "month")?.value) || null;
+}
+
+/** The passages that suit a date: its Hijri month's, and winter's from December to February */
+export function seasonal(date = new Date()) {
+  const winter = [11, 0, 1].includes(date.getUTCMonth()) ? WINTER : [];
+  return [...(MONTHLY[hijriMonth(date)] ?? []), ...winter];
+}

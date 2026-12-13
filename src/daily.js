@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle } from "@zrzur/sdk/bot";
 import { caption as videoCaption, makeVideo, VIDEO_RECITERS } from "./video.js";
 import { NIGHT_THEMES, THEMES } from "./footage.js";
-import { PASSAGES, passageId } from "./passages.js";
+import { PASSAGES, passageId, seasonal } from "./passages.js";
 import { publishEverywhere } from "./social.js";
 import { surahName, t } from "./i18n.js";
 
@@ -175,9 +175,15 @@ export class DailyVideos {
   async #make(reason, clip = null) {
     const state = this.state;
     if (!state.order?.length || state.pos >= state.order.length) Object.assign(state, { order: shuffled(PASSAGES.length), pos: 0 });
-    const [surah, from, to] = PASSAGES[state.order[state.pos] % PASSAGES.length];
+    // three videos in five take ayahs of the season (the Hijri month's, winter's), never one of
+    // the last dozen; the others go through all the passages in turn
+    const season = seasonal(this.now()).filter((p) => !(state.recent ?? []).includes(passageId(p)));
+    const fromSeason = season.length > 0 && (state.turn ?? 0) % 5 < 3;
+    state.turn = (state.turn ?? 0) + 1;
+    const [surah, from, to] = fromSeason ? season[Math.floor(Math.random() * season.length)] : PASSAGES[state.order[state.pos] % PASSAGES.length];
+    if (!fromSeason) state.pos += 1;
+    state.recent = [...(state.recent ?? []), passageId([surah, from, to])].slice(-12);
     let reciter = this.config.reciters[state.reciter % this.config.reciters.length];
-    state.pos += 1;
     state.reciter += 1;
     // the night style for every video (Maher, 2026-12-13: "always like this"): rain or snow at
     // night, a few small words at a time; VIDEO_STYLE=day brings the old look back

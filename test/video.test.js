@@ -72,6 +72,11 @@ test("captions and footage choice", () => {
     { id: 8, duration: 30, tags: "woman, mountains", videos: { large: { url: "https://x/l2", width: 1920, height: 1080 } } },
   ];
   assert.equal(pixabayFile(hits[0]).width, 1920);
+  // the 4K file of a landscape clip, which still fills the portrait frame; a portrait 1080x1920 one
+  const four = { videos: { large: { url: "l", width: 3840, height: 2160 }, medium: { url: "m", width: 2560, height: 1440 }, small: { url: "s", width: 1920, height: 1080 } } };
+  assert.equal(pixabayFile(four).width, 3840);
+  const tall = { videos: { large: { url: "l", width: 2160, height: 3840 }, small: { url: "s", width: 1080, height: 1920 } } };
+  assert.equal(pixabayFile(tall).width, 1080);
   assert.equal(pickPixabay(hits).id, 7, "no people");
   const cov = [
     { id: "a", duration: 20, title: "Misty mountains at dawn", tags: ["fog"], is_vertical: true, urls: { mp4: "https://x/a" } },
