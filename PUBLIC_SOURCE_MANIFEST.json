@@ -370,8 +370,8 @@
     },
     {
       "path": "src/video.js",
-      "sha256": "9b9ae9c8adabc426e718472cbc6b4045a2cdef3e6c00f64b1d23aa41ed48011b",
-      "bytes": 12531,
+      "sha256": "03402956f2a5e16d9c85c2ddaabfaf7512774befa4d96baea4e0c24f2f9c7c3f",
+      "bytes": 12752,
       "category": "product-source-or-build-manifest"
     },
     {
