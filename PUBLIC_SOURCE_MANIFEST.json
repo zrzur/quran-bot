@@ -226,8 +226,8 @@
     },
     {
       "path": "src/cards.js",
-      "sha256": "3ef9a652cf2c2074224230c086d4b5bd3d9cf6cabd79b9f40983bf4a2b1ed9dd",
-      "bytes": 20117,
+      "sha256": "5881936cc614c2920626bc4efb645950abb8c8a94e287db582f22dbac4d1dded",
+      "bytes": 22616,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -238,8 +238,8 @@
     },
     {
       "path": "src/daily.js",
-      "sha256": "59a6c6e2827bb7650ead2b9195987d85ba9ce45d4de48728b2d7b3f11a2dd635",
-      "bytes": 15048,
+      "sha256": "3685985796c51b6fa717f995cc7e7213294534269d9b15933f08296501e03858",
+      "bytes": 15377,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -250,8 +250,8 @@
     },
     {
       "path": "src/footage.js",
-      "sha256": "9cb6351dca252053b4ac6a9400230db44050c531062badeefa872729f71b70fa",
-      "bytes": 8579,
+      "sha256": "909a891d2dac39950060cdc5240aa2a60bb45e215a649baa26a852df7df6af56",
+      "bytes": 9645,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -364,14 +364,14 @@
     },
     {
       "path": "src/video-cli.js",
-      "sha256": "0d39f30ea6e31adbe02bcf6f5ca327e3f273178589d7c90b488f67295cbc889e",
-      "bytes": 2750,
+      "sha256": "adc6d6966d7182cc1fa1eacfb509fc4089057d0aff1e121e30d00f3149ac7c0a",
+      "bytes": 2987,
       "category": "product-source-or-build-manifest"
     },
     {
       "path": "src/video.js",
-      "sha256": "675a68e6125c79654b0242ea8f0e608e19408dc84fb055b32d34ef5691af7e73",
-      "bytes": 11453,
+      "sha256": "d575f3bb85c652f3cc94cbba9043f173da608407185cc62db6a4f826df5677fd",
+      "bytes": 12099,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -406,8 +406,8 @@
     },
     {
       "path": "test/video.test.js",
-      "sha256": "62791c2fff5c90977f7214c610fa20e125f245e9d7b8f7c2e7fca65027282df6",
-      "bytes": 8857,
+      "sha256": "f8407da0aaebd025310bdde0e2be66101808fe430894664177601765d2b3ffe1",
+      "bytes": 9563,
       "category": "synthetic-test-source-or-fixture"
     },
     {
