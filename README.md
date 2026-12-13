@@ -140,7 +140,7 @@ the meaning under it, the reference). 1080x1920, 30 fps, under a minute.
     node src/video-cli.js --surah 94 --from 1 --to 8 --bg assets/photos/sea.jpg --lang en --out out.mp4
 
 `--bg` takes a video or an image, `--reciter` one of `ar.alafasy`, `ar.husarymujawwad`,
-`ar.minshawimujawwad`, `ar.abdulbasitmurattal`, `ar.mahermuaiqly`, `--brand` the channel's name,
+`ar.minshawimujawwad`, `ar.abdulbasitmurattal`, `ar.mahermuaiqly`, `--brand` the name under each ayah (default `zrzur.com`, `none` for nothing),
 small under each ayah. The caption for the post is written next to the video (`out.txt`). In Docker:
 `docker run --rm -v quran-data:/data -v "$PWD/out:/out" zrzur-quran-bot node src/video-cli.js ... --out /out/x.mp4`.
 

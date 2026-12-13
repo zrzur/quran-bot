@@ -4,7 +4,7 @@
 //
 // --bg takes a video (footage), an image, or "auto" (nature footage from Pexels or Pixabay with
 // their keys, else a photo; --theme e.g. "misty mountains"); --reciter one of VIDEO_RECITERS (ar.alafasy);
-// --brand the channel's name, small under each ayah. The caption is written next to the video.
+// --brand the name under each ayah (zrzur.com; --brand none for nothing). The caption is written next to the video.
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
@@ -45,7 +45,7 @@ const result = await makeVideo({
   background,
   still,
   lang: opts.lang ?? "en",
-  brand: typeof opts.brand === "string" ? opts.brand : null,
+  brand: opts.brand === "none" ? null : typeof opts.brand === "string" ? opts.brand : "zrzur.com",
   work: join(tmpdir(), `quran-video-${process.pid}`),
   out: opts.out,
   log,

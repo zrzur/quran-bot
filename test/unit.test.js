@@ -321,3 +321,16 @@ test("cards: even lines; the panel is text only", () => {
     assert.ok(view.embeds[0].toJSON().fields.length >= 3, lang);
   }
 });
+
+test("Quran lines: pause marks on their word, the name of Allah not split, breaks at pauses", async () => {
+  const { wrap } = await import("../src/cards.js");
+  const { createCanvas } = await import("@napi-rs/canvas");
+  const g = createCanvas(10, 10).getContext("2d");
+  g.font = '80px "Amiri Quran"';
+  const ayah = "ٱلَّذِينَ ءَامَنُوا۟ وَتَطْمَئِنُّ قُلُوبُهُم بِذِكْرِ ٱللَّهِ ۗ أَلَا بِذِكْرِ ٱللَّهِ تَطْمَئِنُّ ٱلْقُلُوبُ \u06DD٢٨";
+  const lines = wrap(g, ayah, 860);
+  assert.ok(lines.every((l) => !/^ٱللَّهِ/.test(l)), "never starts a line with ٱللَّهِ");
+  assert.ok(lines.some((l) => l.endsWith("ٱللَّهِۗ")), "a line ends at the pause");
+  assert.ok(!lines.join(" ").includes(" ۗ"), "the mark is on its word");
+  assert.ok(lines.at(-1).endsWith("\u06DD٢٨"));
+});

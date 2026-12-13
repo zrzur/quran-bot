@@ -135,11 +135,11 @@ export function ffmpegArgs({ background, still, clipSeconds = null, shade, texts
  * @param reciter     a key of VIDEO_RECITERS
  * @param background  a video file (footage) or an image (with still: true)
  * @param lang        the language of the meaning under each ayah ("ar": none)
- * @param brand       the channel's name, small under each ayah's reference, or none
+ * @param brand       the site's name, small under each ayah's reference (zrzur.com), or none
  * @returns { file, seconds, surah, from, to, caption }
  */
 export async function makeVideo({
-  quran, surah, from, to = from, reciter = "ar.alafasy", background, still = false, lang = "en", brand = null,
+  quran, surah, from, to = from, reciter = "ar.alafasy", background, still = false, lang = "en", brand = "zrzur.com",
   work, out, maxSeconds = 58, ffmpeg = "ffmpeg", ffprobe = "ffprobe", fetchImpl = fetch, log = console,
 }) {
   if (!quran.valid(surah, from) || !quran.valid(surah, to) || to < from) throw new Error(`no such passage ${surah}:${from}-${to}`);
@@ -172,8 +172,10 @@ export async function makeVideo({
     const a = from + k;
     const file = join(work, `text-${a}.png`);
     const tr = lang === "ar" ? null : quran.translation(lang, surah, a);
-    const ref = lang === "ar" ? `${surahName(surah, "ar")} ${arabicDigits(a)}` : `${surahName(surah, lang)} ${surah}:${a}`;
-    await writeFile(file, renderVideoText({ lang, main: `${quran.text(surah, a)} ﴿${arabicDigits(a)}﴾`, sub: tr?.text ?? null, ref, brand }));
+    // "Ash-Sharh · 94:5", "سورة الشرح · ٥"
+    const ref = lang === "ar" ? `سورة ${surahName(surah, "ar")} · ${arabicDigits(a)}` : `${surahName(surah, lang).replace(/'/g, "’")} · ${surah}:${a}`;
+    // the ayah ends in the mushaf's circle with its number
+    await writeFile(file, renderVideoText({ lang, main: `${quran.text(surah, a)} ۝${arabicDigits(a)}`, sub: tr?.text ?? null, ref, brand }));
     texts.push(file);
   }
 

@@ -60,29 +60,67 @@ export function tidy(text) {
     .trim();
 }
 
+/**
+ * A translation as it is set on a video: a quote that opens in another ayah (or closes in one)
+ * is dropped, the others become curly, apostrophes too.
+ */
+export function typeset(text) {
+  let t = tidy(text);
+  if ((t.match(/"/g) ?? []).length % 2) t = t.replace(/^"|"(?=[^"]*$)/, "").trim();
+  return t
+    .replace(/(^|[\s(\[—–-])"/g, "$1“")
+    .replace(/"/g, "”")
+    .replace(/(\w)'(\w)/g, "$1’$2")
+    .replace(/'/g, "’")
+    .replace(/ - /g, " – ");
+}
+
+// the Quran's pause (waqf) marks, alone and at the end of a word they were glued to
+const PAUSE_ONLY = /^[ۖ-ۜ۟-ۤۧ-ۭ]+$/;
+const PAUSE_END = /[ۖ-ۜ] $/;
+/** ٱللَّهِ in the genitive: it follows a word that governs it */
+const isAllahGenitive = (t) => t.replace(/[ً-ٰٟ]/g, "") === "ٱلله" && /ِ$/.test(t);
+
 /** Break text into lines that fit `width` at the context's current font */
 export function wrap(g, text, width, cjk = false) {
   const lines = [];
-  let line = "";
   if (cjk) return wrapChars(g, text, width);
   // Quran pause marks and the ayah-end sign are written apart: they belong to the word before
   const words = [];
   for (const token of text.split(" ")) {
-    // so are the ayah number in its brackets and the \uFDFA sign
-    const attached = /^[\u06D6-\u06ED\u08F0-\u08FF]+$/.test(token) || /^\uFD3F.*\uFD3E$/.test(token) || /^\uFDFA[.,\u060C]?$/.test(token);
+    // a pause mark sits on the last letter of its word, as in the mushaf (written apart, the
+    // font draws it out of place), with a thin space after it
+    if (words.length && PAUSE_ONLY.test(token)) {
+      words[words.length - 1] += `${token}\u2009`;
+      continue;
+    }
+    // so are the ayah number in its brackets or circle, the \uFDFA sign, and the name of Allah
+    // after the word that governs it (\u0628\u0650\u0630\u0650\u0643\u0652\u0631\u0650 \u0671\u0644\u0644\u064E\u0651\u0647\u0650 is never split)
+    const attached = /^[\u06DD\u08F0-\u08FF]+$/.test(token) || /^\uFD3F.*\uFD3E$/.test(token) || /^\u06DD[\u0660-\u0669]+$/.test(token) ||
+      /^\uFDFA[.,\u060C]?$/.test(token) || isAllahGenitive(token);
     if (words.length && attached) words[words.length - 1] += ` ${token}`;
     else words.push(token);
   }
-  for (const word of words) {
-    const next = line ? `${line} ${word}` : word;
-    if (line && g.measureText(next).width > width) {
-      lines.push(line);
-      line = word;
-    } else {
-      line = next;
+  // the best breaks over the whole text (not line by line): lines evenly full, a break after a
+  // pause mark preferred, as few lines as that allows
+  const w = words.map((x) => g.measureText(x).width);
+  const space = g.measureText(" ").width;
+  const best = [{ cost: 0, from: -1 }];
+  for (let j = 1; j <= words.length; j++) {
+    best[j] = { cost: Infinity, from: j - 1 };
+    let len = -space;
+    for (let i = j - 1; i >= 0; i--) {
+      len += w[i] + space;
+      if (len > width && i < j - 1) break;
+      const last = j === words.length;
+      const slack = Math.max(0, width - len) / width;
+      let cost = best[i].cost + 1 + (last ? 0.3 : 1) * slack * slack * 4;
+      if (!last && PAUSE_END.test(words[j - 1])) cost -= 1.1; // worth a line more: the meaning reads whole
+      if (j - i === 1 && !last && words.length > 2) cost += 0.8; // one word alone on a line
+      if (cost < best[j].cost) best[j] = { cost, from: i };
     }
   }
-  if (line) lines.push(line);
+  for (let j = words.length; j > 0; j = best[j].from) lines.unshift(words.slice(best[j].from, j).join(" ").replace(/ $/, ""));
   return lines;
 }
 
@@ -170,9 +208,9 @@ export function renderVideoText({ lang = "en", main, quran = true, sub = null, r
   for (let size = 100; size >= 44; size -= 4) {
     rows = [
       row(quran ? String(main).trim() : tidy(main), `${size}px "${quran ? "Amiri Quran" : "Amiri Bold"}"`, IVORY, Math.round(size * (quran ? 1.95 : 1.62)), { width }),
-      row(tidy(sub ?? ""), uiFont(lang, size > 60 ? 42 : 36), SOFT, size > 60 ? 62 : 54, { width: width - 20, cjk, max: 7, gap: 26 }),
-      row(ref ? `[ ${ref} ]` : null, uiFont(ref && isArabic(ref) ? "ar" : lang, 40), GOLD, 66, { gap: 22 }),
-      row(brand, uiFont(brand && isArabic(brand) ? "ar" : lang, 30), "rgba(247,243,234,0.62)", 50, { gap: 56 }),
+      row(typeset(sub ?? ""), uiFont(lang, size > 60 ? 42 : 36), SOFT, size > 60 ? 62 : 54, { width: width - 20, cjk, max: 7, gap: 34 }),
+      row(ref, uiFont(ref && isArabic(ref) ? "ar" : lang, 36), GOLD, 60, { gap: 26 }),
+      row(brand, uiFont(lang === "zh-Hans" ? "en" : lang, 28), "rgba(247,243,234,0.6)", 46, { gap: 58 }),
     ].filter(Boolean);
     if (heightOf(rows) <= SAFE_BOTTOM - SAFE_TOP) break;
   }
@@ -197,6 +235,8 @@ export function renderVideoText({ lang = "en", main, quran = true, sub = null, r
     g.font = r.font;
     g.fillStyle = r.color;
     g.direction = r.rtl ? "rtl" : "ltr";
+    // the name is spaced out, like a signature
+    g.letterSpacing = brand && k === rows.length - 1 ? "5px" : "0px";
     for (const line of r.lines) {
       g.fillText(line, VIDEO_WIDTH / 2, y + r.lead / 2);
       y += r.lead;
