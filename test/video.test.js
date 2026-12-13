@@ -152,6 +152,10 @@ test("night footage: a lamp or a car may be in it, people and animals never", as
   const hit = (id, title, tags) => ({ id, duration: 20, urls: { mp4: "u" }, title, tags, max_height: 1080 });
   const woman = hit("w", "Brunette woman smoking outside in the rain", ["umbrella"]);
   const lamp = hit("l", "Snowfall under a street lamp", ["snow", "night", "lamp", "car"]);
+  const birds = hit("b", "Birds in the rain at night", ["birds", "rain", "night"]);
+  const sky = hit("s", "Milky Way over a lake", ["night", "star"]);
+  assert.equal(pickCoverr([birds], { night: true }), null);
+  assert.equal(pickCoverr([sky], { night: true }), null); // no rain or snow
   assert.equal(pickCoverr([woman], { night: true }), null);
   assert.equal(pickCoverr([lamp], { night: true })?.id, "l");
   assert.equal(pickCoverr([lamp]), null); // the day style keeps out anything man-made

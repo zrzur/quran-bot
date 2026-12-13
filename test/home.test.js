@@ -64,7 +64,7 @@ test("the home server is built once, its features switched on, and repaired late
   assert.equal(store.get("S", "panel").channel, home.channels.panel);
   // the staff rooms are hidden from everyone but the reviewers
   const hidden = client.calls.filter((c) => c[0] === "perm" && c[2] === "default" && c[4] === 1048576).map((c) => c[1]);
-  assert.deepEqual(hidden.sort(), [home.channels.dailyReview, home.channels.subReview].sort());
+  assert.deepEqual(hidden.sort(), [home.channels.dailyReview, home.channels.studio, home.channels.subReview].sort());
   const welcome = client.calls.find((c) => c[0] === "send" && c[1] === home.channels.welcome);
   assert.match(welcome[2].content, new RegExp(`<#${home.channels.inbox}>`));
 
@@ -80,7 +80,8 @@ test("any server: the same setup in its language and city, without the bot's own
   const stationFor = () => ({ start: async () => {} });
   const home = await buildHome({ client, store, server: "T", me: "BOT", panels: { post: async () => {} }, stationFor, log: {}, lang: "de", city: "Berlin", country: "Germany" });
   assert.equal(home.channels.dailyReview, undefined);
-  assert.equal(Object.keys(home.channels).length, LAYOUT.flatMap((g) => g.channels).filter((c) => !c.helpers).length - 1);
+  assert.equal(home.channels.studio, undefined, "the clip room is the bot owner's only");
+  assert.equal(Object.keys(home.channels).length, LAYOUT.flatMap((g) => g.channels).filter((c) => !c.helpers && !c.ownerOnly).length);
   assert.ok(client.calls.some((c) => c[0] === "channel" && c[1] === "video-senden"));
   assert.equal(store.get("T", "adhan").city, "Berlin");
   assert.deepEqual(home.missing, []);

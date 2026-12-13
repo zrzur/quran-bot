@@ -10,6 +10,10 @@ import { join } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { PHOTOS } from "./cards.js";
+import { sceneOf } from "./scene.js";
+
+/** The lightest a night clip may be, on average (0 black, 1 white) */
+export const NIGHT_LIGHT = 0.36;
 
 /** Calm nature only: mountains, forests, sea, sky; never people, cities or animals */
 export const THEMES = [
@@ -26,8 +30,15 @@ export const NIGHT_THEMES = [
   "rain at night", "snow falling at night", "rain street lamp", "snowfall street light", "rain on leaves night",
   "heavy rain night", "rain drops night", "snow night",
 ];
-// people and animals: never, in any style; at night also no traffic, a calm scene only
-const LIVING = /\b(person|people|man|men|woman|women|girl|boy|child|kids?|couple|hikers?|tourists?|walking|selfie|crowd|face|hands?|smoking|model|fashion|portrait|lifestyle|umbrella|driving|drives?|traffic|retro|neon|dog|cat|horse|cow|bird|animal)\b/i;
+// people and animals: never, in any style; at night also nothing busy or made-up
+const LIVING = /\b(person|people|man|men|woman|women|girls?|boys?|child|children|kids?|couples?|hikers?|tourists?|walking|selfie|crowd|face|hands?|human|smoking|model|fashion|portrait|lifestyle|umbrella|driving|drives?|traffic|highway|retro|neon|fireworks?|festival|celebration|christmas|animation|illustration|cartoon|covid|virus|telephone|smartphone|screen|sport|basketball|eating|dogs?|cats?|horses?|cows?|birds?|animals?|insects?|deer)\b/i;
+// a night clip shows rain or snow falling, and it is night, or a lamp's light
+const WEATHER = /\b(rain|raining|rainy|raindrops?|rainfall|downpour|drizzle|snow|snowing|snowfall|snowflakes?|falling[- ]snow|snowstorm)\b/i;
+const DARK = /\b(night|dark|darkness|evening|dusk|twilight|street ?lights?|street ?lamps?|streetlamp|lamp|lantern|moody|backlit|glow|moonlight)\b/i;
+/** Whether a clip's words fit: the night style asks for falling rain or snow in the dark */
+export function fitsStyle(text, night = false) {
+  return night ? !LIVING.test(text) && WEATHER.test(text) && DARK.test(text) : !PEOPLE.test(text);
+}
 // people, anything man-made (a pool, a fountain, a city, a road) and animals
 const PEOPLE = new RegExp(`\\b(${[
   "person", "people", "man", "men", "woman", "women", "girl", "boy", "child", "kids?", "couple", "hikers?", "tourists?", "walking", "selfie", "crowd", "face",
@@ -52,17 +63,15 @@ export function pixabayFile(hit) {
 
 /** A suitable clip from Pixabay hits, or null */
 export function pickPixabay(hits, { minSeconds = 10, avoid = new Set(), night = false } = {}) {
-  const banned = night ? LIVING : PEOPLE;
-  const fits = hits.filter((h) => h.duration >= minSeconds && !avoid.has(`pixabay-${h.id}`) && !banned.test(h.tags ?? "") && pixabayFile(h));
+  const fits = hits.filter((h) => h.duration >= minSeconds && !avoid.has(`pixabay-${h.id}`) && fitsStyle(h.tags ?? "", night) && pixabayFile(h));
   return fits[Math.floor(Math.random() * fits.length)] ?? null;
 }
 
 /** A suitable clip from Coverr hits, or null */
 export function pickCoverr(hits, { minSeconds = 10, avoid = new Set(), night = false } = {}) {
-  const banned = night ? LIVING : PEOPLE;
   const fits = hits.filter((h) =>
     h.duration >= minSeconds && !avoid.has(`coverr-${h.id}`) && h.urls?.mp4 && !h.is_ai_generated && !h.is_premium &&
-    !banned.test(`${h.title ?? ""} ${h.description ?? ""} ${(h.tags ?? []).join(" ")}`));
+    fitsStyle(`${h.title ?? ""} ${h.description ?? ""} ${(h.tags ?? []).join(" ")}`, night));
   // the sharpest first: a portrait clip, or a large landscape one cropped to portrait
   const best = fits.filter((h) => h.is_vertical || (h.max_height ?? 0) >= 1080);
   const pool = best.length ? best : fits;
@@ -71,18 +80,17 @@ export function pickCoverr(hits, { minSeconds = 10, avoid = new Set(), night = f
 
 /** A suitable clip from a Pexels search result, or null */
 export function pickVideo(videos, { minSeconds = 10, avoid = new Set(), night = false } = {}) {
-  const banned = night ? LIVING : PEOPLE;
   const fits = videos.filter((v) =>
-    v.duration >= minSeconds && !avoid.has(v.id) && !banned.test(`${v.url ?? ""} ${v.user?.name ?? ""}`) && bestFile(v));
+    v.duration >= minSeconds && !avoid.has(v.id) && fitsStyle(`${(v.url ?? "").replace(/[-/]/g, " ")} ${v.user?.name ?? ""}`, night) && bestFile(v));
   return fits[Math.floor(Math.random() * fits.length)] ?? null;
 }
 
 export class Footage {
   constructor({
     apiKey = process.env.PEXELS_API_KEY, pixabayKey = process.env.PIXABAY_API_KEY, coverrKey = process.env.COVERR_API_KEY,
-    dir, assets, fetchImpl = fetch, log = console,
+    dir, assets, fetchImpl = fetch, log = console, ffmpeg = "ffmpeg", ffprobe = "ffprobe",
   }) {
-    Object.assign(this, { apiKey, pixabayKey, coverrKey, dir, assets, fetch: fetchImpl, log });
+    Object.assign(this, { apiKey, pixabayKey, coverrKey, dir, assets, fetch: fetchImpl, log, ffmpeg, ffprobe });
     this.used = new Set(); // clips already used in this run
   }
 
@@ -98,16 +106,31 @@ export class Footage {
       this.apiKey && (() => this.#pexels(theme, minSeconds, night)),
       this.pixabayKey && (() => this.#pixabay(theme, minSeconds, night)),
     ].filter(Boolean).sort(() => Math.random() - 0.5);
-    for (const source of sources) {
-      try {
-        const clip = await source();
-        if (clip) return clip;
-      } catch (error) {
-        this.log.warn?.(`footage: ${error.message}`);
+    // a night clip must look like night: white words need a dark picture (its words can say
+    // "rain, dark" over a grey day sky); a bright one is set aside and the next one tried
+    for (let round = 0; round < (night ? 6 : 1); round++) {
+      for (const source of sources) {
+        try {
+          const clip = await source();
+          if (!clip) continue;
+          if (night && !(await this.dark(clip.file))) {
+            this.log.info?.(`footage: ${clip.key} too bright for the night style`);
+            continue;
+          }
+          return clip;
+        } catch (error) {
+          this.log.warn?.(`footage: ${error.message}`);
+        }
       }
     }
     const name = PHOTOS[Math.floor(Math.random() * PHOTOS.length)];
     return { file: join(this.assets, "photos", `${name}.jpg`), still: true, credit: null, theme: name };
+  }
+
+  /** Whether a clip is dark enough for white words (its frames' mean lightness) */
+  async dark(file) {
+    const scene = await sceneOf(file, { ffmpeg: this.ffmpeg, ffprobe: this.ffprobe });
+    return !scene || (scene.top.light + scene.bottom.light) / 2 <= NIGHT_LIGHT;
   }
 
   async #download(url, file) {

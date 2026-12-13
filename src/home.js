@@ -55,6 +55,8 @@ export const LANG_LAYOUT = [
 /** The reviewers' rooms, in the server's first language */
 const STAFF = [
   { key: "dailyReview", name: "homeDailyReviewRoom", ownerOnly: true },
+  // the owner drops clips here; each comes back as a Quran video in the review room above
+  { key: "studio", name: "homeStudioRoom", ownerOnly: true },
   { key: "subReview", name: "homeSubReviewRoom" },
 ];
 
@@ -300,7 +302,7 @@ function upgrade(home, first) {
       const o = { ...fresh, role: home.role ?? null };
       const own = {};
       for (const [key, id] of Object.entries(home.channels ?? {})) {
-        if (["dailyReview", "subReview"].includes(key)) o.shared[key] = id;
+        if (["dailyReview", "subReview", "studio"].includes(key)) o.shared[key] = id;
         else own[key] = id;
       }
       o.langs[first] = own;

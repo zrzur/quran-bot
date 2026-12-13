@@ -7,7 +7,7 @@
 // See README.md for every setting.
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import {
   Client, LabelBuilder, ModalBuilder, Permissions, TextInputStyle, EmbedBuilder,
 } from "@zrzur/sdk/bot";
@@ -26,7 +26,8 @@ import { BOT, DailyVideos, videoConfig } from "./daily.js";
 import { buildHome, chooseLanguage } from "./home.js";
 import { Voices, loginHelpers } from "./voices.js";
 import { findCities, splitCity } from "./cities.js";
-import { Submissions } from "./submissions.js";
+import { Submissions, videosOf } from "./submissions.js";
+import { duration } from "./video.js";
 import { Footage } from "./footage.js";
 import { platforms } from "./social.js";
 import { findRadios, findReciters, hasSurah, knownReciter, loadCatalogue, looseName, radio, radioLabel, reciterFor, surahUrl } from "./reciters.js";
@@ -116,6 +117,39 @@ const submissions = new Submissions({
   brand: videoConfig(env).brand, videoLang: videoConfig(env).lang,
 });
 client.onMessage((message) => void submissions.onMessage(message).catch((error) => log.warn(`submission: ${error.message}`)));
+
+/**
+ * The studio (Maher, 2026-12-14): in the bot's own server the owner drops clips in a private
+ * room; each becomes a Quran video as long as the clip and comes back in the review room.
+ */
+async function onStudio(message) {
+  const studio = HOME && store.get(HOME, "home", null)?.shared?.studio;
+  if (!studio || message.channelId !== studio || message.author?.bot) return;
+  const clips = videosOf(message);
+  if (!clips.length) return;
+  const lang = scheduler.lang(HOME);
+  await client.messages.send(message.channelId, {
+    content: t("studioGot", lang, { n: clips.length, channel: daily.config.review ? `<#${daily.config.review}>` : "—" }),
+    replyTo: [{ id: message.id, mention: false }],
+  }).catch(() => {});
+  const dir = join(DATA_DIR, "studio");
+  await mkdir(dir, { recursive: true });
+  for (const [k, a] of clips.entries()) {
+    const file = join(dir, `${message.id}-${k}${(a.name?.match(/\.(mp4|mov|m4v|webm|mkv)$/i)?.[0] ?? ".mp4").toLowerCase()}`);
+    try {
+      const res = await fetch(a.url);
+      if (!res.ok) throw new Error(`download: HTTP ${res.status}`);
+      await writeFile(file, Buffer.from(await res.arrayBuffer()));
+      const seconds = await duration(file, env.FFPROBE_PATH ?? "ffprobe");
+      daily.fromClip({ file, seconds, user: message.author.id });
+      log.info(`studio: clip ${message.id}-${k}, ${seconds.toFixed(1)} s`);
+    } catch (error) {
+      log.warn(`studio: ${error.message}`);
+      await rm(file, { force: true });
+    }
+  }
+}
+client.onMessage((message) => void onStudio(message).catch((error) => log.warn(`studio: ${error.message}`)));
 const panels = new Panels({
   client, store, quran, log, appUrl: APP_URL,
   stationFor: (serverId, create) => stationFor(serverId, create),
