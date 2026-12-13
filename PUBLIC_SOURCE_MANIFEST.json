@@ -1,0 +1,127 @@
+{
+  "format": 1,
+  "scope": "reviewed-current-source-tree-not-historical-secret-clearance",
+  "files": [
+    {
+      "path": ".dockerignore",
+      "sha256": "cbf341eafda3c258e6e99c203c56d98b0f0a6bb06835007581bbf92f9b855735",
+      "bytes": 33,
+      "category": "product-source-or-build-manifest"
+    },
+    {
+      "path": ".env.example",
+      "sha256": "f4523e155cffc099ff9e34d0b32b4687203d42218a878ba61fe1dc4ca94a6a58",
+      "bytes": 591,
+      "category": "product-source-or-build-manifest"
+    },
+    {
+      "path": ".gitattributes",
+      "sha256": "3d01d2d6be45dd875ae5775b3abbec32a0c582e4f58d823902eadd6236836f90",
+      "bytes": 102,
+      "category": "product-source-or-build-manifest"
+    },
+    {
+      "path": ".github/workflows/ci.yml",
+      "sha256": "582540d4fc81707e9e25d87374775633c8cbeebf963c68f53ba0546a3e53e682",
+      "bytes": 1432,
+      "category": "reviewed-build-and-ci"
+    },
+    {
+      "path": ".gitignore",
+      "sha256": "d8b6650fd4358bc08e0fb96505c15acd4cefcce2aa3faefb7fb042db9ce73458",
+      "bytes": 65,
+      "category": "product-source-or-build-manifest"
+    },
+    {
+      "path": "Dockerfile",
+      "sha256": "54ac086d92105df7cd2dbdba66d42c5aedc127038a7a5c3a1a667a7f95422c5a",
+      "bytes": 559,
+      "category": "product-source-or-build-manifest"
+    },
+    {
+      "path": "LICENSE",
+      "sha256": "0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0",
+      "bytes": 34523,
+      "category": "license-and-attribution"
+    },
+    {
+      "path": "PUBLICATION_POLICY.md",
+      "sha256": "574896cf57512020bf0cc7118a07319cfe33a8c22fba04c19eddd3be7ddee8d3",
+      "bytes": 1319,
+      "category": "public-documentation"
+    },
+    {
+      "path": "README.md",
+      "sha256": "50558be73e2131aba223d8938034f823637856a7b91a58e67c2e0f6b985e502d",
+      "bytes": 3981,
+      "category": "public-documentation"
+    },
+    {
+      "path": "compose.yml",
+      "sha256": "20683bee4b2588cb43ea80a11ba3a0c4c1d5a9f934ccf23bed3dac61dd79d37d",
+      "bytes": 357,
+      "category": "product-source-or-build-manifest"
+    },
+    {
+      "path": "package-lock.json",
+      "sha256": "61775aa8b3e2a767b43c900152f1cdabdf01cafe28d96a787f0d85a063cec83c",
+      "bytes": 19028,
+      "category": "product-source-or-build-manifest"
+    },
+    {
+      "path": "package.json",
+      "sha256": "1065e70f5f35b6515ba9d2649360aed3f1391316585837f9caca9e3128ec6456",
+      "bytes": 474,
+      "category": "product-source-or-build-manifest"
+    },
+    {
+      "path": "scripts/publication_guard.py",
+      "sha256": "013233534001c5179b26e7cad6b389d3badcddf9cd8fa5ce4d1f79d9cddb9a3e",
+      "bytes": 6663,
+      "category": "reviewed-build-and-ci"
+    },
+    {
+      "path": "src/i18n.js",
+      "sha256": "4a33d2fd5ff9138176152e9b82752502f5098ce27dcca2e65b7180ab39ad758e",
+      "bytes": 10871,
+      "category": "product-source-or-build-manifest"
+    },
+    {
+      "path": "src/index.js",
+      "sha256": "3e374161c934251c626cec33ccb15caeedd2a9c85c900a18637531bf802807f7",
+      "bytes": 7206,
+      "category": "product-source-or-build-manifest"
+    },
+    {
+      "path": "src/player.js",
+      "sha256": "342dd01cf88487f01974b1e86920082d3944c412b89bd71a216134fd6cd589bf",
+      "bytes": 3442,
+      "category": "product-source-or-build-manifest"
+    },
+    {
+      "path": "src/reciters.js",
+      "sha256": "97c9fd71ecd36e4d98a4a80eb86d154a633cd411c567692028d4eb753bd73675",
+      "bytes": 1546,
+      "category": "product-source-or-build-manifest"
+    },
+    {
+      "path": "src/station.js",
+      "sha256": "d41a5fae54a51bfe222d9985102bbf9452de32c95867563f35d8380cbde47252",
+      "bytes": 8032,
+      "category": "product-source-or-build-manifest"
+    },
+    {
+      "path": "src/surahs.js",
+      "sha256": "d80a9aa3e3f44cb640a36f718556343dd5906dba2a4ef92b2db28c593d399790",
+      "bytes": 3771,
+      "category": "product-source-or-build-manifest"
+    },
+    {
+      "path": "test/unit.test.js",
+      "sha256": "17023af44f3f5bec158d4ccf0668994940be51bd1251f9663f44c258b2db96ba",
+      "bytes": 1510,
+      "category": "synthetic-test-source-or-fixture"
+    }
+  ],
+  "submodules": []
+}
