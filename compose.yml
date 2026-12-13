@@ -1,0 +1,15 @@
+# docker compose up -d --build     (settings in .env, see .env.example)
+services:
+  quran-bot:
+    build: .
+    image: zrzur-quran-bot
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - quran-data:/data
+    stop_grace_period: 15s
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+volumes:
+  quran-data:
