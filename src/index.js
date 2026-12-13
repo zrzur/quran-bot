@@ -20,12 +20,12 @@ import { Station } from "./station.js";
 import { Scheduler, EVERY, FEATURES } from "./scheduler.js";
 import { Quizzes } from "./quiz.js";
 import { Panels, findSurah } from "./panel.js";
-import { renderCard } from "./cards.js";
-import { findRadios, findReciters, knownReciter, loadCatalogue, looseName, radio, radioLabel } from "./reciters.js";
+import { render as renderAnyCard } from "./cards.js";
+import { findRadios, findReciters, hasSurah, knownReciter, loadCatalogue, looseName, radio, radioLabel, reciterFor, surahUrl } from "./reciters.js";
 import { allSurahNames } from "./surahs.js";
 import { CMD, LANGS, interval, localizations, pickLang, reciterName, surahName, t } from "./i18n.js";
 import {
-  COLOR, TASBIH, ayahView, azkarView, duasView, helpView, mushafView, namesView, prayerView,
+  COLOR, TASBIH, ayahView, azkarView, duasView, helpView, jumuahView, mushafView, namesView, prayerView,
   remember, searchView, tafsirView, tasbihView,
 } from "./views.js";
 
@@ -66,7 +66,20 @@ const client = new Client({
 });
 client.on?.("error", (error) => log.error(`gateway: ${error?.message ?? error}`));
 
-const scheduler = new Scheduler({ client, store, quran, azkar, prayer, log, withCard: (build) => withCard(build) });
+const scheduler = new Scheduler({
+  client, store, quran, azkar, prayer, log,
+  withCard: (build) => withCard(build),
+  stationFor: (serverId) => stationFor(serverId, false),
+  kahfAudio: (serverId) => kahfAudio(serverId),
+});
+
+/** Al-Kahf by the reciter this server listens to (Mishary Alafasy otherwise) */
+function kahfAudio(serverId) {
+  const chosen = (serverId && stations.get(serverId)?.state.reciter) || "alafasy";
+  const reciter = reciterFor(chosen, 18);
+  if (hasSurah(reciter, 18)) return surahUrl(reciter, 18);
+  return hasSurah("alafasy", 18) ? surahUrl("alafasy", 18) : null;
+}
 const quizzes = new Quizzes({ client, quran, store, log });
 const panels = new Panels({
   client, store, quran, log, appUrl: APP_URL,
@@ -102,9 +115,12 @@ let lastStatus = "";
 async function showStatus() {
   const playing = [...stations.values()].filter((s) => s.state.enabled && s.state.channelId);
   let text = t("statusIdle", STATUS_LANG);
+  if (playing.length > 1) text = t("statusMany", STATUS_LANG, { n: playing.length });
   if (playing.length === 1) {
     const s = playing[0];
-    text = s.state.radio
+    text = s.live
+      ? t("khutbahLive", STATUS_LANG)
+      : s.state.radio
       ? t("radioSet", STATUS_LANG, { radio: radioLabel(s.state.radio, STATUS_LANG) })
       : t("status", STATUS_LANG, { surah: surahName(s.state.surah, STATUS_LANG), reciter: reciterName(s.currentReciter, STATUS_LANG) });
   }
@@ -226,6 +242,20 @@ const COMMANDS = [
       sub("show", "setShow"),
     ],
   },
+  {
+    name: "jumuah", ...d("jumuah"),
+    options: [
+      sub("show", "jumuahShow", [privateOpt]),
+      sub("setup", "jumuahSetup", [
+        opt("Channel", "channel", "channelText", { required: true, channel_types: ["Text"] }),
+        opt("String", "city", "cityOpt", { max_length: 80 }),
+        opt("String", "country", "country", { max_length: 80 }),
+        opt("Role", "role", "role"),
+        opt("Boolean", "khutbah", "khutbah"),
+      ]),
+      sub("stop", "jumuahStop"),
+    ],
+  },
   { name: "help", ...d("help") },
 ];
 
@@ -238,7 +268,7 @@ async function withCard(build, privately = false) {
   if (!privately) {
     try {
       const view = build(true);
-      const id = await client.rest.uploadFile("attachments", renderCard(view.card), "card.png", "image/png");
+      const id = await client.rest.uploadFile("attachments", renderAnyCard(view.card), "card.png", "image/png");
       view.embeds[0].media(id);
       delete view.card;
       return view;
@@ -333,6 +363,7 @@ client.autocomplete("azkar", "chapter", (i) =>
 function nowText(station, lang) {
   const s = station?.state;
   if (!s?.enabled || !s.channelId) return t("stopped", lang);
+  if (station.live) return t("khutbahLive", lang);
   if (s.radio) return t("nowRadio", lang, { radio: radioLabel(s.radio, lang), value: s.volume });
   return t("now", lang, {
     surah: surahName(s.surah, lang), n: s.surah, reciter: reciterName(station.currentReciter, lang), value: s.volume,
@@ -490,7 +521,8 @@ client.command("prayer", guard(async (i) => {
   const method = optionNumber(i, "method") ?? 4;
   await i.deferReply({ ephemeral: isPrivate(i) });
   try {
-    return await i.editReply(prayerView(await prayer.forCity({ city, country, method }), lang));
+    const result = await prayer.forCity({ city, country, method });
+    return await i.editReply(await withCard((card) => prayerView(result, lang, card), isPrivate(i)));
   } catch (error) {
     log.warn(`prayer ${city}: ${error.message}`);
     return i.editReply({ content: t("cityNotFound", lang, { city }) });
@@ -629,7 +661,7 @@ client.command("setup", needQuran(async (i) => {
       }
       // today's times in the channel: shows the city is right and that the bot may post there
       try {
-        await client.send(cfg.channel, prayerView(result, postLang));
+        await client.send(cfg.channel, await withCard((card) => prayerView(result, postLang, card)));
       } catch {
         return i.editReply({ content: t("cantPost", lang, { channel: mention(cfg.channel) }) });
       }
@@ -659,6 +691,7 @@ client.command("setup", needQuran(async (i) => {
       };
       const adhan = store.get(server, "adhan");
       const panel = store.get(server, "panel");
+      const jumuah = store.get(server, "jumuah");
       const station = stationFor(server, false);
       const embed = new EmbedBuilder()
         .setTitle(t("setupTitle", lang))
@@ -673,12 +706,64 @@ client.command("setup", needQuran(async (i) => {
             name: t("feat_adhan", lang),
             value: adhan?.channel ? `${mention(adhan.channel)} · ${adhan.city}${adhan.country ? `, ${adhan.country}` : ""}` : t("notSet", lang),
           },
+          {
+            name: t("feat_jumuah", lang),
+            value: jumuah?.channel ? `${mention(jumuah.channel)} · ${jumuah.city}${jumuah.khutbah ? ` · ${t("khutbahLive", lang)}` : ""}` : t("notSet", lang),
+          },
           { name: t("feat_panel", lang), value: panel?.channel ? `${mention(panel.channel)} · ${t(panel.everyone ? "panelEveryone" : "panelModsOnly", lang)}` : t("notSet", lang), inline: true },
           { name: CMD.language[LANGS.indexOf(lang)], value: t("langName", postLang), inline: true },
         );
       return answer(i, { embeds: [embed] }, true);
     }
   }
+}));
+
+// ---- Friday ----------------------------------------------------------------------------------------------
+client.command("jumuah", needQuran(async (i) => {
+  const lang = langOf(i);
+  const action = i.subcommand;
+  if (action === "show") {
+    const privately = isPrivate(i);
+    await i.deferReply({ ephemeral: privately });
+    return i.editReply(await withCard((card) => jumuahView(quran, "sunan", lang, { kahfAudio: kahfAudio(i.serverId) }, card), privately));
+  }
+  if (!i.serverId) return say(i, t("needServer", lang));
+  if (!canManage(i)) return say(i, t("notAllowed", lang));
+  const server = i.serverId;
+  log.info(`[${server}] /jumuah ${action} by ${i.user?.id}`);
+  if (action === "stop") {
+    store.delete(server, "jumuah");
+    stationFor(server, false)?.setLive(null);
+    return say(i, t("jumuahOff", lang));
+  }
+  const adhan = store.get(server, "adhan");
+  const typed = String(i.option("city") ?? "").trim();
+  const cfg = {
+    channel: String(i.option("channel")),
+    city: typed || adhan?.city,
+    country: typed ? String(i.option("country") ?? "").trim() : (adhan?.country ?? ""),
+    method: adhan?.method ?? 4,
+    role: i.option("role") ? String(i.option("role")) : null,
+    khutbah: i.option("khutbah") === true,
+  };
+  if (!cfg.city) return say(i, t("jumuahNeedCity", lang));
+  await i.deferReply({ ephemeral: true });
+  try {
+    await prayer.forCity(cfg);
+  } catch {
+    return i.editReply({ content: t("cityNotFound", lang, { city: cfg.city }) });
+  }
+  // the sunnahs in the channel: shows that the bot may post there
+  try {
+    await client.send(cfg.channel, await withCard((card) => jumuahView(quran, "sunan", scheduler.lang(server), { kahfAudio: kahfAudio(server) }, card)));
+  } catch {
+    return i.editReply({ content: t("cantPost", lang, { channel: mention(cfg.channel) }) });
+  }
+  store.set(server, "jumuah", cfg);
+  void scheduler.tick();
+  return i.editReply({
+    content: t("jumuahSaved", lang, { channel: mention(cfg.channel), city: cfg.city, khutbah: t(cfg.khutbah ? "on" : "off", lang) }),
+  });
 }));
 
 // ---- buttons -------------------------------------------------------------------------------------------------

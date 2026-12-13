@@ -13,11 +13,12 @@ import { PrayerTimes, localParts, minutes } from "../src/prayer.js";
 import { normalizeState } from "../src/station.js";
 import { makeQuestion } from "../src/quiz.js";
 import { panelView, findSurah } from "../src/panel.js";
-import { renderCard, wrap } from "../src/cards.js";
+import { renderCard, render, uiFont, wrap } from "../src/cards.js";
+import { isFriday, KHUTBAH_RADIO } from "../src/scheduler.js";
 import { azkarTitle, AZKAR_TITLES } from "../src/azkar-titles.js";
 import { NAME_MEANINGS, nameMeaning } from "../src/names-meanings.js";
 import { METHODS, methodName } from "../src/prayer.js";
-import { azkarView, duasView } from "../src/views.js";
+import { azkarView, duasView, jumuahView } from "../src/views.js";
 import { ayahView, mushafView, searchView, remember, tasbihView, helpView } from "../src/views.js";
 
 test("volume scales and clips", () => {
@@ -244,4 +245,58 @@ test("image cards draw Arabic text", () => {
   const g = { measureText: (s) => ({ width: s.length * 10 }) };
   const lines = wrap(g, "رَبَّنَا لَا تُزِغْ قُلُوبَنَا ۚ وَهَبْ لَنَا", 130);
   assert.ok(lines.every((line) => !/^[\u06D6-\u06ED]/.test(line)), JSON.stringify(lines));
+});
+
+test("green cards: prayer, adhan and Friday in every language", () => {
+  const isPng = (b) => b.subarray(1, 4).toString() === "PNG";
+  for (const lang of LANGS) {
+    const rows = ["Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha"].map((p, k) => ({ label: t(p, lang), time: `0${k + 4}:30`, next: k === 3 }));
+    assert.ok(isPng(render({ kind: "prayer", lang, title: "Damascus", subtitle: "x", rows, nextLine: t("nextPrayerSoon", lang, { prayer: t("Asr", lang), m: 5 }) })));
+    assert.ok(isPng(render({ kind: "adhan", lang, kicker: t("adhanKicker", lang), prayer: t("Asr", lang), time: "14:38", place: "Damascus" })));
+    const items = ["jumuah1", "jumuah2", "jumuah3", "jumuah4", "jumuah5"].map((k) => t(k, lang));
+    assert.ok(isPng(render({ kind: "list", lang, title: t("jumuahTitle", lang), subtitle: t("jumuahSub", lang), items, closing: t("jumuahClosing", lang) })));
+  }
+  assert.match(uiFont("ar", 30), /Amiri/);
+  assert.match(uiFont("zh-Hans", 30), /CJK/);
+});
+
+test("Friday: the day in a time zone, the views in one language", async () => {
+  // 2026-12-11 is a Friday
+  assert.match(KHUTBAH_RADIO, /^r[0-9]+$/, "radio ids in the catalogue start with r");
+  assert.equal(isFriday("Asia/Riyadh", new Date("2026-12-11T09:00:00Z")), true);
+  assert.equal(isFriday("Asia/Riyadh", new Date("2026-12-12T09:00:00Z")), false);
+  // late Thursday in UTC is already Friday in Makkah
+  assert.equal(isFriday("Asia/Riyadh", new Date("2026-12-10T22:30:00Z")), true);
+  const quran = new Quran({ dataDir: join(tmpdir(), "qb-friday"), log: { info() {}, warn() {}, error() {} } });
+  quran.info = () => ({ page: 293 });
+  quran.text = () => "رَبَّنَآ ءَاتِنَا مِن لَّدُنكَ رَحۡمَةٗ";
+  for (const lang of LANGS) {
+    const sunan = jumuahView(quran, "sunan", lang, { kahfAudio: "https://example.org/018.mp3", time: "12:01", city: "Damascus" }, true);
+    assert.equal(sunan.card.kind, "list");
+    assert.equal(sunan.card.lang, lang);
+    const kahf = jumuahView(quran, "kahf", lang, {}, true);
+    assert.equal(kahf.card.quran, true);
+    assert.equal(!!kahf.card.title, lang === "ar", "Arabic heading on Arabic servers only");
+    const hour = jumuahView(quran, "hour", lang, {}, false);
+    assert.ok(hour.embeds[0].toJSON().description.includes(t("hourText", lang)));
+  }
+});
+
+test("commands stay under the 8000-character limit", () => {
+  const size = (o) => {
+    let n = (o.name ?? "").length + (o.description ?? "").length;
+    for (const v of Object.values(o.description_localizations ?? {})) n += v.length;
+    for (const c of o.choices ?? []) n += String(c.name).length + String(c.value).length + Object.values(c.name_localizations ?? {}).join("").length;
+    for (const sub of o.options ?? []) n += size(sub);
+    return n;
+  };
+  for (const key of ["jumuah", "jumuahShow", "jumuahSetup", "jumuahStop", "khutbah", "cityOpt"]) {
+    assert.equal(CMD[key].length, 7, key);
+    assert.ok(CMD[key].every(Boolean), key);
+  }
+  const jumuah = {
+    name: "jumuah", description: CMD.jumuah[0], description_localizations: localizations("jumuah"),
+    options: ["jumuahShow", "jumuahSetup", "jumuahStop", "channelText", "cityOpt", "country", "role", "khutbah", "private"].map((k) => ({ name: k, description: CMD[k][0], description_localizations: localizations(k) })),
+  };
+  assert.ok(size(jumuah) < 8000, `jumuah: ${size(jumuah)}`);
 });

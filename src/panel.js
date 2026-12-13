@@ -20,8 +20,12 @@ export function panelView({ station, quran, lang, everyone, serverId, appUrl }) 
   const playing = !!(s.enabled && s.channelId);
   const embed = new EmbedBuilder().setTitle(t("panelTitle", lang)).setColor(playing ? COLOR : GOLD);
 
+  const live = playing && station.live;
   if (!playing) {
     embed.setDescription(t("stopped", lang));
+  } else if (live) {
+    embed.setDescription(`## ${t("khutbahLive", lang)}
+${t("khutbahSource", lang)}`);
   } else if (s.radio) {
     embed.setDescription(`## ${radioLabel(s.radio, lang)}\n${t("modeRadio", lang)}`);
   } else {
@@ -36,7 +40,7 @@ export function panelView({ station, quran, lang, everyone, serverId, appUrl }) 
   }
 
   const fields = [];
-  if (playing && !s.radio) {
+  if (playing && !s.radio && !live) {
     fields.push({ name: t("panelReciter", lang), value: reciterName(station.currentReciter, lang), inline: true });
     const next = s.surah >= 114 ? (s.loop ? 1 : null) : s.surah + 1;
     if (next) fields.push({ name: t("panelUpNext", lang), value: surahName(next, lang), inline: true });

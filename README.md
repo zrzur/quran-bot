@@ -33,9 +33,20 @@ Hisn al-Muslim chapter titles, the meanings of the 99 names and the calculation 
 translated for this bot; the English meaning of a dhikr shows only in English (the source has
 no other). In direct messages the bot follows the person's app language.
 
-**Image cards.** Azkar and Quranic duas are drawn on a paper card in the Amiri typefaces (Amiri
-Quran for the Uthmani text), with the chapter title on Arabic servers and how many times to say
-it. Private answers cannot carry uploaded images, so they show the text instead.
+**Image cards.** Azkar, Quranic duas, ayahs of the hour, prayer times, adhan notices, the morning
+and evening azkar and the Friday posts are drawn on one card style: deep green, a gold frame,
+an eight-pointed star pattern in the margin, ivory text. Arabic is set in Amiri (Amiri Quran for
+the Uthmani text), the other languages in Noto Sans (Noto Sans CJK for Chinese, installed in the
+Docker image). Private answers cannot carry uploaded images, so they show the text instead.
+
+**Friday.** `/jumuah setup` posts in a channel, at the city's times: Surat Al-Kahf half an hour
+after sunrise, the sunnahs of Friday an hour before the Friday prayer, and the hour of answered
+prayer an hour before Maghrib. With `khutbah:true` the voice room plays Saudi Quran Radio live
+from a little before Makkah's Dhuhr until the prayer is over (the Friday khutbah and prayer of
+Masjid al-Haram), then goes on with the recitation where it stopped.
+
+**Status.** The bot's status line shows the surah and reciter playing, the live Friday prayer,
+or how many voice rooms it recites in. Zrzur shows bots a status text, not an activity.
 
 ## Commands
 
@@ -64,10 +75,12 @@ Starting, stopping and changing the recitation, stopping a quiz and `/setup` nee
 | `/tasbih dhikr:` | a counter for a dhikr, goal 33 |
 | `/prayer city: country: method:` | today's prayer times and the next prayer |
 | `/hijri` | today's Hijri date (Umm al-Qura) |
+| `/jumuah show` | the sunnahs of Friday, with buttons to read and hear Al-Kahf |
 | `/quiz start rounds: seconds:`, `/quiz stop` | a quiz in this channel; the first right answer wins a point |
 | `/quiz points user:`, `/quiz top` | points and the leaderboard of this server |
 | `/setup azkar`, `/setup duas`, `/setup ayat` `channel: every: role:` | automatic posts (a first one is sent at once) |
 | `/setup adhan channel: city: country: method: role: morning_evening:` | adhan notices, and morning and evening azkar |
+| `/jumuah setup channel: city: country: role: khutbah:`, `/jumuah stop` | Friday posts, and the live Friday prayer from Makkah in the voice room |
 | `/setup create everyone:` | the Quran category, its panel room and 24/7 voice room, all at once |
 | `/setup panel channel: everyone:` | the live panel in a text channel you choose (`everyone`: anyone may use its buttons) |
 | `/setup off feature:`, `/setup language`, `/setup show` | turn a post off, the posts' language, all settings |
@@ -117,7 +130,7 @@ Everything else is chosen in the server with `/quran` and `/setup` and kept in
 
 ## Sources
 
-Read from these services; nothing of them is shipped with the bot except the Amiri fonts (SIL Open Font License, `assets/fonts/OFL.txt`). Texts are downloaded once
+Read from these services; nothing of them is shipped with the bot except the Amiri and Noto Sans fonts (SIL Open Font License, `assets/fonts/OFL.txt`, `OFL-NotoSans.txt`). Texts are downloaded once
 and kept in the data folder.
 
 | What | From |
@@ -142,7 +155,7 @@ mp3quran.net MP3 ──► FFmpeg (48 kHz mono PCM) ──► @livekit/rtc-node 
 | File | |
 |---|---|
 | `src/index.js` | commands, buttons and start-up |
-| `src/cards.js` | image cards (@napi-rs/canvas, Amiri fonts in `assets/fonts`, SIL OFL) |
+| `src/cards.js` | image cards (@napi-rs/canvas; Amiri and Noto Sans in `assets/fonts`, SIL OFL) |
 | `src/azkar-titles.js`, `src/names-meanings.js` | chapter titles and name meanings in six languages |
 | `src/panel.js` | the live panel: its view, posting, pinning and updating |
 | `src/station.js` | one voice station per server: joins, plays, moves on, rejoins, skips a surah that fails five times |

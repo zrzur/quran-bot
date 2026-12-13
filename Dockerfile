@@ -1,7 +1,8 @@
-# Quran bot for Zrzur. FFmpeg decodes the recitations; @livekit/rtc-node needs glibc (not Alpine).
+# Quran bot for Zrzur. FFmpeg decodes the recitations; @livekit/rtc-node needs glibc (not Alpine);
+# fonts-noto-cjk draws Chinese on the image cards (Arabic, Latin and Cyrillic fonts are in assets/).
 FROM node:22-bookworm-slim
 RUN apt-get update \
- && apt-get install -y --no-install-recommends ffmpeg ca-certificates tini \
+ && apt-get install -y --no-install-recommends ffmpeg ca-certificates tini fonts-noto-cjk \
  && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY package.json package-lock.json ./

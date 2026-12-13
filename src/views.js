@@ -179,11 +179,22 @@ export function dhikrPost(chapter, z, lang, kind = "dhikrTitle", card = false) {
 }
 
 /** Morning or evening azkar: the first ones and a button for the rest */
-export function morningEveningPost(chapter, items, lang, evening) {
+export function morningEveningPost(chapter, items, lang, evening, card = false) {
+  const title = evening ? "eveningTitle" : "morningTitle";
   const embed = new EmbedBuilder()
-    .setTitle(t(evening ? "eveningTitle" : "morningTitle", lang))
-    .setColor(GOLD)
+    .setTitle(t(title, lang))
+    .setColor(COLOR)
     .setFooter({ text: t("source", lang) });
+  const readAll = row(btn(`azkar:open:${chapter.id}:0`, t("readAll", lang), ButtonStyle.Primary));
+  if (card && items.length) {
+    // the first dhikr on the card, the button opens all of them
+    const z = items[0];
+    return {
+      embeds: [embed.setDescription(t("morningEveningMore", lang, { n: items.length }))],
+      components: [readAll],
+      card: { text: z.ar, title: lang === "ar" ? t(title, "ar") : null, badge: z.repeat > 1 ? `×${z.repeat}` : null },
+    };
+  }
   let text = "";
   for (const z of items) {
     const line = `${z.ar}\n*${(z.repeat > 1 ? t("repeat", lang, { n: z.repeat }) : t("repeatOnce", lang))}*\n\n`;
@@ -231,15 +242,15 @@ export function duasView(quran, k, lang, card = false) {
   };
 }
 
-/** An ayah posted on its own, with its image */
-export function ayahPost(quran, s, a, lang) {
-  const tr = quran.translation(lang, s, a);
-  const embed = new EmbedBuilder()
-    .setTitle(t("ayahOfTime", lang))
-    .setDescription(clip(`**${quran.text(s, a)}**${tr ? `\n\n${tr.text}` : ""}`, 4000))
-    .setImage(quran.ayahImage(s, a))
-    .setColor(GOLD)
-    .setFooter({ text: ref(s, a, lang) });
+/** An ayah posted on its own: on a card, or as text with the ayah's image */
+export function ayahPost(quran, s, a, lang, card = false, title = "ayahOfTime") {
+  // the meaning in the server's language; Arabic servers read the ayah itself
+  const tr = lang === "ar" ? null : quran.translation(lang, s, a);
+  const embed = new EmbedBuilder().setTitle(t(title, lang));
+  const text = card ? tr?.text : `**${quran.text(s, a)}**${tr ? `\n\n${tr.text}` : ""}`;
+  if (text) embed.setDescription(clip(text, 4000));
+  if (!card) embed.setImage(quran.ayahImage(s, a));
+  embed.setColor(COLOR).setFooter({ text: ref(s, a, lang) });
   return {
     embeds: [embed],
     components: [
@@ -248,38 +259,119 @@ export function ayahPost(quran, s, a, lang) {
         link(quran.ayahAudio(s, a), t("listenBtn", lang)),
       ),
     ],
+    card: card ? ayahCard(quran, s, a, lang) : null,
+  };
+}
+
+/** Arabic-Indic digits, as the mushaf writes ayah numbers */
+export const arabicDigits = (n) => String(n).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[d]);
+
+/** An ayah on a card: the Uthmani text and its number; the surah's name as heading in Arabic */
+export function ayahCard(quran, s, a, lang) {
+  return {
+    text: `${quran.text(s, a)} ﴿${arabicDigits(a)}﴾`,
+    title: lang === "ar" ? `سورة ${surahName(s, "ar")}` : null,
+    quran: true,
   };
 }
 
 // ---- prayer ------------------------------------------------------------------------------------
 
-export function prayerView(result, lang) {
+export function prayerView(result, lang, card = false) {
   const next = PrayerTimes.next(result);
-  const embed = new EmbedBuilder()
-    .setTitle(clip(t("prayerTitle", lang, { city: [result.city, result.country].filter(Boolean).join(", ") }), 250))
-    .addFields(
-      ...PRAYERS.map((p) => ({ name: t(p, lang), value: `**${result.timings[p]}**`, inline: true })),
-    )
-    .setDescription(
-      [
-        t("nextPrayer", lang, { prayer: t(next.name, lang), h: Math.floor(next.inMinutes / 60), m: next.inMinutes % 60 }),
-        hijri(new Date(), lang, result.timezone),
-      ].join("\n"),
-    )
+  const place = [result.city, result.country].filter(Boolean).join(", ");
+  const nextLine = next.inMinutes >= 60
+    ? t("nextPrayer", lang, { prayer: t(next.name, lang), h: Math.floor(next.inMinutes / 60), m: next.inMinutes % 60 })
+    : t("nextPrayerSoon", lang, { prayer: t(next.name, lang), m: next.inMinutes });
+  const day = hijri(new Date(), lang, result.timezone);
+  const embed = new EmbedBuilder().setTitle(clip(t("prayerTitle", lang, { city: place }), 250));
+  if (!card) {
+    embed
+      .addFields(...PRAYERS.map((p) => ({ name: t(p, lang), value: `**${result.timings[p]}**`, inline: true })))
+      .setDescription([nextLine, day].join("\n"));
+  }
+  embed
     .setColor(COLOR)
     .setFooter({ text: clip(t("methodLine", lang, { method: methodName(result.methodId, lang) ?? result.method, zone: result.timezone }), 1000) });
-  return { embeds: [embed] };
+  return {
+    embeds: [embed],
+    card: card
+      ? {
+          kind: "prayer",
+          lang,
+          title: result.city,
+          subtitle: day,
+          rows: PRAYERS.map((p) => ({ label: t(p, lang), time: result.timings[p], next: p === next.name })),
+          nextLine,
+        }
+      : null,
+  };
 }
 
-export function adhanPost(prayer, city, lang, roleId) {
-  const embed = new EmbedBuilder()
-    .setTitle(`${t(prayer, lang)} · ${city}`)
-    .setDescription(t("adhanNow", lang, { prayer: t(prayer, lang), city }))
-    .setColor(GOLD);
-  return { content: roleId ? `<@&${roleId}>` : undefined, embeds: [embed] };
+export function adhanPost(prayer, city, lang, roleId, time = null, card = false) {
+  const embed = new EmbedBuilder().setTitle(`${t(prayer, lang)} · ${city}`);
+  if (!card) embed.setDescription(t("adhanNow", lang, { prayer: t(prayer, lang), city }));
+  embed.setColor(COLOR);
+  return {
+    content: roleId ? `<@&${roleId}>` : undefined,
+    embeds: [embed],
+    card: card ? { kind: "adhan", lang, kicker: t("adhanKicker", lang), prayer: t(prayer, lang), time: time ?? "", place: city } : null,
+  };
 }
 
 export { ADHAN };
+
+// ---- Friday ----------------------------------------------------------------------------------------
+
+/** Al-Kahf starts here; the button opens its first mushaf page */
+const KAHF = 18;
+/** "Our Lord, grant us mercy from Yourself": the dua of the youths of the cave */
+const KAHF_AYAH = 10;
+/** The hour of answered prayer on Friday (Sahih Muslim 852) */
+const HOUR_HADITH = "إِنَّ فِي الْجُمُعَةِ لَسَاعَةً لَا يُوَافِقُهَا مُسْلِمٌ يَسْأَلُ اللَّهَ فِيهَا خَيْرًا إِلَّا أَعْطَاهُ إِيَّاهُ";
+const SUNAN = ["jumuah1", "jumuah2", "jumuah3", "jumuah4", "jumuah5"];
+
+/**
+ * A Friday message.
+ * @param kind   "sunan" (the sunnahs), "kahf" (morning reminder) or "hour" (before Maghrib)
+ * @param ctx    { kahfAudio, time, city }: the Al-Kahf recording, and the Friday prayer's time
+ */
+export function jumuahView(quran, kind, lang, ctx = {}, card = false) {
+  const kahfButtons = row(
+    btn(`mushaf:open:${quran.info(KAHF, 1).page}`, t("readKahf", lang), ButtonStyle.Primary),
+    ...(ctx.kahfAudio ? [link(ctx.kahfAudio, t("listenBtn", lang))] : []),
+  );
+  const embed = new EmbedBuilder().setColor(COLOR);
+  if (kind === "kahf") {
+    embed.setTitle(t("kahfTitle", lang)).setDescription(t("kahfText", lang));
+    if (!card) embed.addFields({ name: ref(KAHF, KAHF_AYAH, lang), value: quran.text(KAHF, KAHF_AYAH) });
+    return { embeds: [embed], components: [kahfButtons], card: card ? ayahCard(quran, KAHF, KAHF_AYAH, lang) : null };
+  }
+  if (kind === "hour") {
+    embed.setTitle(t("hourTitle", lang)).setDescription(card ? t("hourText", lang) : `${t("hourText", lang)}\n\n${HOUR_HADITH}`);
+    return {
+      embeds: [embed],
+      components: [],
+      card: card ? { text: HOUR_HADITH, title: lang === "ar" ? t("hourTitle", "ar") : null, note: lang === "ar" ? "رواه مسلم" : null } : null,
+    };
+  }
+  embed.setTitle(t("jumuahTitle", lang));
+  const soon = ctx.time ? t("jumuahSoon", lang, { time: ctx.time, city: ctx.city ?? "" }) : null;
+  if (card) {
+    if (soon) embed.setDescription(soon);
+  } else {
+    embed.setDescription(
+      [soon, `**${t("jumuahSub", lang)}**`, ...SUNAN.map((k) => `• ${t(k, lang)}`), "", `*${t("jumuahClosing", lang)}*`].filter((x) => x !== null).join("\n"),
+    );
+  }
+  return {
+    embeds: [embed],
+    components: [kahfButtons],
+    card: card
+      ? { kind: "list", lang, title: t("jumuahTitle", lang), subtitle: t("jumuahSub", lang), items: SUNAN.map((k) => t(k, lang)), closing: t("jumuahClosing", lang) }
+      : null,
+  };
+}
 
 // ---- names of Allah ------------------------------------------------------------------------------
 
@@ -353,9 +445,9 @@ export function helpView(lang) {
     .addFields(
       { name: t("helpVoice", lang), value: "`/quran start` `/quran stop` `/quran surah` `/quran reciter` `/quran radio` `/quran next` `/quran previous` `/quran volume` `/quran now` `/quran 247`" },
       { name: t("helpRead", lang), value: "`/ayah show` `/ayah random` `/tafsir` `/search` `/mushaf` `/duas` `/names`" },
-      { name: t("helpRemember", lang), value: "`/azkar` `/tasbih` `/prayer` `/hijri`" },
+      { name: t("helpRemember", lang), value: "`/azkar` `/tasbih` `/prayer` `/hijri` `/jumuah show`" },
       { name: t("helpPlay", lang), value: "`/quiz start` `/quiz stop` `/quiz points` `/quiz top`" },
-      { name: t("helpSetup", lang), value: "`/setup azkar` `/setup duas` `/setup ayat` `/setup adhan` `/setup off` `/setup language` `/setup show`" },
+      { name: t("helpSetup", lang), value: "`/setup azkar` `/setup duas` `/setup ayat` `/setup adhan` `/jumuah setup` `/setup off` `/setup language` `/setup show`" },
     )
     .setFooter({ text: t("helpFooter", lang) });
   return { embeds: [embed] };
