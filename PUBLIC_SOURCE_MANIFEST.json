@@ -244,7 +244,7 @@
     },
     {
       "path": "src/i18n.js",
-      "sha256": "497c5be301d521f115debbc2cb54ed5c27efe77d4b2ba5b4646255d668245b81",
+      "sha256": "740ab2f91b74bd96b6c18b9ed07a21ff10180ff8ef04c8a55a1bc6e9b163b6ca",
       "bytes": 97442,
       "category": "product-source-or-build-manifest"
     },
@@ -364,8 +364,8 @@
     },
     {
       "path": "test/home.test.js",
-      "sha256": "3826f326dc3bfe792eff81a7c37bf6bed626c6bb7c2e46f7aec59430e6aa63dc",
-      "bytes": 7768,
+      "sha256": "37a9e39e5a4cac26a5b4a293c903b9d9cb4883de237a9746653ee0b2f29515b8",
+      "bytes": 8380,
       "category": "synthetic-test-source-or-fixture"
     },
     {
