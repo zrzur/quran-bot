@@ -10,8 +10,8 @@
     },
     {
       "path": ".env.example",
-      "sha256": "60d370b493c15d53c543436dd7c4e54c7201381887970de9b2fa47b86c70a266",
-      "bytes": 830,
+      "sha256": "e10ca51544f0701347ab4b3aaffe2edb5e70ed5116220c8c34bb12d52f506893",
+      "bytes": 846,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -52,8 +52,8 @@
     },
     {
       "path": "README.md",
-      "sha256": "adafd15c41695ed7362fd736ff8c1f964463a968dd72a5cfefff617f8bfe8140",
-      "bytes": 13171,
+      "sha256": "001348e1090faa199d14325828f7b81b825e5a797f82114f01e270fa441a957f",
+      "bytes": 13230,
       "category": "public-documentation"
     },
     {
@@ -202,8 +202,8 @@
     },
     {
       "path": "src/footage.js",
-      "sha256": "1ae532edaef56e528167df3975f48484609e309ff50c130624235796d8190ecf",
-      "bytes": 5894,
+      "sha256": "921c4f71f69cc7aba32ff9a244d493ae00e18533bd0d20803a4126c91d01a8dc",
+      "bytes": 7953,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -292,8 +292,8 @@
     },
     {
       "path": "src/video-cli.js",
-      "sha256": "031df07fc6cdd0e5aefb00abec9277f18354b3d371366a374bdbe36516d56ec6",
-      "bytes": 2467,
+      "sha256": "842d48e7eb51d59ac9c721575fafc2883b249c9bf4d1b10b989c1982d0453dfb",
+      "bytes": 2701,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -316,8 +316,8 @@
     },
     {
       "path": "test/video.test.js",
-      "sha256": "59ef0334f2080a07ca5d8da20734b4606a03e427740c4a22968066c53e1b00c2",
-      "bytes": 7594,
+      "sha256": "00713ef6377a5b25a625d0b9c97bf2064fdf535f83dc1e9596d447024bbbd9ad",
+      "bytes": 8191,
       "category": "synthetic-test-source-or-fixture"
     }
   ],
