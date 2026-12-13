@@ -10,8 +10,8 @@
     },
     {
       "path": ".env.example",
-      "sha256": "177900ad1b773f108b522850ece74d06c326e4b614efd750680d54c89fe5de98",
-      "bytes": 813,
+      "sha256": "60d370b493c15d53c543436dd7c4e54c7201381887970de9b2fa47b86c70a266",
+      "bytes": 830,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -52,8 +52,8 @@
     },
     {
       "path": "README.md",
-      "sha256": "07c683996aa28c84e6a62df35158f76dd96cb7c1fc3dcbe07c40e4187c261c5b",
-      "bytes": 12967,
+      "sha256": "adafd15c41695ed7362fd736ff8c1f964463a968dd72a5cfefff617f8bfe8140",
+      "bytes": 13171,
       "category": "public-documentation"
     },
     {
@@ -190,8 +190,8 @@
     },
     {
       "path": "src/cards.js",
-      "sha256": "2fdc2d0af683759d7c951fb6f1fe320678eac056f50da3843d1d3e110706dd95",
-      "bytes": 13224,
+      "sha256": "1eb98520da63bd2f6bfab4da93eb18cf9798aadbf5541533e6b95f455a2bc69e",
+      "bytes": 13506,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -202,8 +202,8 @@
     },
     {
       "path": "src/footage.js",
-      "sha256": "c6b23174654316e874e8f2321149a49f7d90e42b15ab480289018944c706fd20",
-      "bytes": 4011,
+      "sha256": "1ae532edaef56e528167df3975f48484609e309ff50c130624235796d8190ecf",
+      "bytes": 5894,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -292,14 +292,14 @@
     },
     {
       "path": "src/video-cli.js",
-      "sha256": "45b9a12cb7a32802ebbf804981788fc8740ef44bfbdf4a3196c646fe21bf8e82",
-      "bytes": 1855,
+      "sha256": "031df07fc6cdd0e5aefb00abec9277f18354b3d371366a374bdbe36516d56ec6",
+      "bytes": 2467,
       "category": "product-source-or-build-manifest"
     },
     {
       "path": "src/video.js",
-      "sha256": "8ee6717333e68da0bbd3a520e51487ef6ea7c16e3d612fa77219893a13970b62",
-      "bytes": 8740,
+      "sha256": "966899d4a849a7723d6b2ed075ad8388d5acf1924854627a9011e4beaa031363",
+      "bytes": 8956,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -316,8 +316,8 @@
     },
     {
       "path": "test/video.test.js",
-      "sha256": "7e6715c5c8251ca26a9df22716bbc66b75d2dfb73626ac8cc31275347578410c",
-      "bytes": 7057,
+      "sha256": "59ef0334f2080a07ca5d8da20734b4606a03e427740c4a22968066c53e1b00c2",
+      "bytes": 7594,
       "category": "synthetic-test-source-or-fixture"
     }
   ],
