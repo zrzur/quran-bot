@@ -20,6 +20,17 @@ const FPS = 30;
 const FADE = 0.45; // seconds each ayah takes to appear and to go
 const ZOOM = 0.07; // how far the camera pushes in over the whole video
 const BLEND = 1.2; // seconds a short clip takes to blend into its next copy
+/**
+ * The night look (Maher, 2026-12-14: "colours that suit social media"): the grain of dark
+ * footage calmed, deeper blacks, cool shadows and warm lamplight (the film look of the
+ * reference clips), a little more colour, then a fine sharpen.
+ */
+export const NIGHT_GRADE = [
+  "hqdn3d=1.2:1.2:5:5",
+  "eq=contrast=1.08:saturation=1.12:gamma=0.97",
+  "colorbalance=rs=-0.03:bs=0.05:rh=0.05:gh=0.02:bh=-0.04",
+  "unsharp=5:5:0.55:3:3:0",
+].join(",");
 
 /** Run a program; reject with the end of its error output */
 function run(cmd, args) {
@@ -98,8 +109,8 @@ export function ffmpegArgs({ background, still, clipSeconds = null, shade, texts
     source = "[clip]";
   }
   filters.push(
-    `${source}zoompan=z='1+${night ? ZOOM / 2 : ZOOM}*on/${frames}':d=1:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=${VIDEO_WIDTH}x${VIDEO_HEIGHT}:fps=${FPS},unsharp=5:5:0.4,` +
-      `${night ? "eq=saturation=1.0:contrast=1.04" : "eq=saturation=0.92"},format=yuv420p[bg]`,
+    `${source}zoompan=z='1+${night ? ZOOM / 2 : ZOOM}*on/${frames}':d=1:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=${VIDEO_WIDTH}x${VIDEO_HEIGHT}:fps=${FPS},` +
+      `${night ? NIGHT_GRADE : "unsharp=5:5:0.4,eq=saturation=0.92"},format=yuv420p[bg]`,
     `[bg][1:v]overlay=format=auto[v0]`,
   );
   let last = "v0";
@@ -153,7 +164,13 @@ export async function makeVideo({
   let last = from;
   for (let a = from; a <= to; a++) {
     const file = join(work, `${surah}-${a}-${reciter}.mp3`);
-    const res = await fetchImpl(`https://cdn.islamic.network/quran/audio/128/${reciter}/${quran.globalNumber(surah, a)}.mp3`);
+    // not every reciter is there at every quality (al-Minshawi only at 64, Abdul Basit at 192
+    // and 64): the best there is
+    let res = null;
+    for (const kbps of [128, 192, 64]) {
+      res = await fetchImpl(`https://cdn.islamic.network/quran/audio/${kbps}/${reciter}/${quran.globalNumber(surah, a)}.mp3`);
+      if (res.ok) break;
+    }
     if (!res.ok) throw new Error(`recitation ${surah}:${a}: HTTP ${res.status}`);
     await writeFile(file, Buffer.from(await res.arrayBuffer()));
     const d = await duration(file, ffprobe);

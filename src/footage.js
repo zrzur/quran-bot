@@ -55,16 +55,27 @@ export function bestFile(video) {
   return pool.sort((a, b) => Math.abs(a.width - 1080) - Math.abs(b.width - 1080))[0] ?? null;
 }
 
-/** A Pixabay hit's best file: the size nearest 1920 wide (landscape, cropped to portrait later) */
+/** How many pixels wide a file stays once cropped to 9:16 (a landscape clip loses its sides) */
+export const cropWidth = (f) => Math.min(f.width, Math.round((f.height * 9) / 16));
+
+/**
+ * A Pixabay hit's best file: the smallest that still fills the 1080-wide frame once cropped to
+ * portrait (a 3840x2160 landscape file keeps 1215 px, a 1920x1080 one only 608), else the
+ * sharpest there is.
+ */
 export function pixabayFile(hit) {
-  const files = Object.values(hit.videos ?? {}).filter((f) => f?.url && f.width >= 1280);
-  return files.sort((a, b) => Math.abs(a.width - 1920) - Math.abs(b.width - 1920))[0] ?? null;
+  const files = Object.values(hit.videos ?? {}).filter((f) => f?.url && Math.max(f.width, f.height) >= 1280);
+  const sharp = files.filter((f) => cropWidth(f) >= 1080).sort((a, b) => a.width * a.height - b.width * b.height);
+  return sharp[0] ?? files.sort((a, b) => cropWidth(b) - cropWidth(a))[0] ?? null;
 }
 
 /** A suitable clip from Pixabay hits, or null */
 export function pickPixabay(hits, { minSeconds = 10, avoid = new Set(), night = false } = {}) {
   const fits = hits.filter((h) => h.duration >= minSeconds && !avoid.has(`pixabay-${h.id}`) && fitsStyle(h.tags ?? "", night) && pixabayFile(h));
-  return fits[Math.floor(Math.random() * fits.length)] ?? null;
+  // sharp ones first: those that fill the frame without being blown up
+  const sharp = fits.filter((h) => cropWidth(pixabayFile(h)) >= 1080);
+  const pool = sharp.length ? sharp : fits;
+  return pool[Math.floor(Math.random() * pool.length)] ?? null;
 }
 
 /** A suitable clip from Coverr hits, or null */

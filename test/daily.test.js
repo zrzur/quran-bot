@@ -98,3 +98,14 @@ test("a video every so many minutes, and the owner's clips made as long as they 
   await new Promise((r) => setTimeout(r, 20));
   assert.deepEqual(runs.at(-1), ["clip", 17]);
 });
+
+test("ayahs of the season: the Hijri month's and winter's", async () => {
+  const { hijriMonth, seasonal, MONTHLY, WINTER } = await import("../src/passages.js");
+  const rajab = new Date("2026-12-14T12:00:00Z");
+  assert.equal(hijriMonth(rajab), 7);
+  const list = seasonal(rajab).map(passageId);
+  assert.ok(list.includes("17:1"), "Al-Isra in Rajab");
+  assert.ok(list.includes("30:48"), "rain in December");
+  assert.ok(!seasonal(new Date("2027-06-14T12:00:00Z")).map(passageId).includes("30:48"), "no winter in June");
+  for (const p of [...Object.values(MONTHLY).flat(), ...WINTER]) assert.ok(p[1] <= p[2] && p[0] >= 1 && p[0] <= 114);
+});
