@@ -52,8 +52,8 @@
     },
     {
       "path": "README.md",
-      "sha256": "50558be73e2131aba223d8938034f823637856a7b91a58e67c2e0f6b985e502d",
-      "bytes": 3981,
+      "sha256": "15c1717a516e44d12da019632ad9df523b3e5937027705edd6691954c8093270",
+      "bytes": 4111,
       "category": "public-documentation"
     },
     {
@@ -88,8 +88,8 @@
     },
     {
       "path": "src/index.js",
-      "sha256": "3e374161c934251c626cec33ccb15caeedd2a9c85c900a18637531bf802807f7",
-      "bytes": 7206,
+      "sha256": "7c2728f9679e60354483638dbe28ef0c67cdbcbce3786bece1500723058ace2b",
+      "bytes": 7563,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -106,20 +106,20 @@
     },
     {
       "path": "src/station.js",
-      "sha256": "d41a5fae54a51bfe222d9985102bbf9452de32c95867563f35d8380cbde47252",
-      "bytes": 8032,
+      "sha256": "7407a8d09ac36cc3627163e57bc01453dfacc2fc53c7da2d093fc190465b40bb",
+      "bytes": 8275,
       "category": "product-source-or-build-manifest"
     },
     {
       "path": "src/surahs.js",
-      "sha256": "d80a9aa3e3f44cb640a36f718556343dd5906dba2a4ef92b2db28c593d399790",
-      "bytes": 3771,
+      "sha256": "ec0981e99830a3f05e84dca3aaef65bd2c8cdd2bd55262ea71d8a67c88c9635c",
+      "bytes": 3746,
       "category": "product-source-or-build-manifest"
     },
     {
       "path": "test/unit.test.js",
-      "sha256": "17023af44f3f5bec158d4ccf0668994940be51bd1251f9663f44c258b2db96ba",
-      "bytes": 1510,
+      "sha256": "e12be13e18eeb5c288af98111c309ee80808d9cff0481d8aa19fd15fb633c236",
+      "bytes": 1647,
       "category": "synthetic-test-source-or-fixture"
     }
   ],
