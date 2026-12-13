@@ -133,10 +133,24 @@ export class Panels {
     return this.store.get(serverId, "panel");
   }
 
-  view(serverId) {
+  /** The other languages' panels of a server: [{ channel, message, lang, everyone }] */
+  extra(serverId) {
+    return this.store.get(serverId, "panelx", []) ?? [];
+  }
+
+  /** Post a panel in another language (a server with a room per language) and pin it */
+  async postExtra(serverId, channelId, lang, everyone = true) {
+    const others = this.extra(serverId).filter((p) => p.channel !== channelId);
+    const message = await this.client.send(channelId, this.view(serverId, lang));
+    this.store.set(serverId, "panelx", [...others, { channel: channelId, message: idOf(message), lang, everyone }]);
+    await this.client.messages.pin(channelId, idOf(message)).catch((error) => this.log.warn(`[${serverId}] could not pin the ${lang} panel: ${error.message}`));
+    return message;
+  }
+
+  view(serverId, lang = null) {
     const cfg = this.config(serverId) ?? {};
     return panelView({
-      station: this.stationFor(serverId, false), quran: this.quran, lang: this.langOf(serverId),
+      station: this.stationFor(serverId, false), quran: this.quran, lang: lang ?? this.langOf(serverId),
       everyone: !!cfg.everyone, serverId, appUrl: this.appUrl,
     });
   }
@@ -185,6 +199,14 @@ export class Panels {
   }
 
   async #refresh(serverId) {
+    for (const p of this.extra(serverId)) {
+      try {
+        await this.client.editMessage(p.channel, p.message, this.view(serverId, p.lang));
+      } catch (error) {
+        this.log.warn(`[${serverId}] ${p.lang} panel edit failed (${error.message}); posting it again`);
+        await this.postExtra(serverId, p.channel, p.lang, p.everyone).catch(() => {});
+      }
+    }
     const cfg = this.config(serverId);
     if (!cfg?.channel) return;
     if (cfg.message) {

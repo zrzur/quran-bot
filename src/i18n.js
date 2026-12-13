@@ -266,6 +266,27 @@ const M = {
   homeQuizRoom: ["quiz", "المسابقة", "quiz", "quiz", "concurso", "викторина", "问答"],
   homePanelRoom: ["recitation-panel", "لوحة-التلاوة", "rezitation", "panneau-de-recitation", "panel-de-recitacion", "панель-чтения", "诵读面板"],
   homeVoiceRoom: ["Quran around the clock", "القرآن على مدار الساعة", "Koran rund um die Uhr", "Le Coran en continu", "Corán sin parar", "Коран круглосуточно", "古兰经全天候"],
+  homeCatStart: ["Start here", "ابدأ هنا", "Hier starten", "Commencer ici", "Empieza aquí", "Начните здесь", "从这里开始"],
+  homeStartRoom: ["choose-language", "اختر-لغتك", "sprache-wählen", "choisir-la-langue", "elige-idioma", "выбор-языка", "选择语言"],
+  homeVoiceShort: ["Quran 24/7", "القرآن 24/7", "Koran 24/7", "Coran 24/7", "Corán 24/7", "Коран 24/7", "古兰经 24/7"],
+  homeChoose: [
+    "**English**: choose your language. The rooms, the posts and the bot's answers then show in it. Change it any time with the other button.",
+    "**العربية**: اختر لغتك، فتظهر لك الغرف والمنشورات وردود البوت بها. تستطيع تغييرها متى شئت بالزر الآخر.",
+    "**Deutsch**: Wähle deine Sprache. Räume, Beiträge und die Antworten des Bots erscheinen dann darin. Mit dem anderen Knopf jederzeit änderbar.",
+    "**Français** : choisis ta langue. Les salons, les publications et les réponses du bot s'affichent alors dans celle-ci. Change-la quand tu veux avec l'autre bouton.",
+    "**Español**: elige tu idioma. Las salas, las publicaciones y las respuestas del bot se mostrarán en él. Cámbialo cuando quieras con el otro botón.",
+    "**Русский**: выберите язык. Комнаты, публикации и ответы бота будут на нём. Сменить можно в любой момент другой кнопкой.",
+    "**简体中文**：选择你的语言，频道、帖子和机器人的回复都会以该语言显示。随时可用另一个按钮更改。",
+  ],
+  langChosen: [
+    "Done: you now see the server in English.",
+    "تم: صرت ترى السيرفر بالعربية.",
+    "Erledigt: Du siehst den Server jetzt auf Deutsch.",
+    "C'est fait : tu vois maintenant le serveur en français.",
+    "Hecho: ahora ves el servidor en español.",
+    "Готово: теперь вы видите сервер на русском.",
+    "完成：你现在以简体中文查看本服务器。",
+  ],
   homeDailyReviewRoom: ["daily-video-review", "مراجعة-الفيديو-اليومي", "pruefung-tagesvideo", "relecture-video-du-jour", "revision-video-diario", "проверка-видео-дня", "每日视频审核"],
   homeSubReviewRoom: ["member-video-review", "مراجعة-فيديوهات-الأعضاء", "pruefung-mitglieder-videos", "relecture-videos-membres", "revision-videos-miembros", "проверка-видео-участников", "成员视频审核"],
   homeReviewerRole: ["Video reviewer", "مراجع الفيديو", "Video-Prüfer", "Relecteur vidéo", "Revisor de vídeos", "Проверяющий видео", "视频审核员"],
@@ -354,6 +375,7 @@ export const CMD = {
   jumuahStop: ["Stop the Friday posts (moderators)", "إيقاف منشورات الجمعة (للمشرفين)", "Freitagsbeiträge beenden (Moderation)", "Arrêter les publications du vendredi (modération)", "Detener las publicaciones del viernes (moderación)", "Выключить пятничные посты (модераторы)", "停止主麻日帖子（管理员）"],
   khutbah: ["Play the live Friday prayer from Makkah in the voice room", "بث صلاة الجمعة مباشرة من مكة في الروم الصوتي", "Das Freitagsgebet live aus Mekka im Sprachkanal spielen", "Diffuser la prière du vendredi en direct de La Mecque", "Emitir la oración del viernes en directo desde La Meca", "Транслировать пятничный намаз из Мекки", "在语音频道直播麦加主麻拜"],
   cityOpt: ["City (the adhan city if empty)", "المدينة (مدينة الأذان إن تُركت فارغة)", "Stadt (sonst die Stadt des Gebetsrufs)", "Ville (sinon celle de l'adhan)", "Ciudad (si no, la del adhan)", "Город (иначе город азана)", "城市（留空则用宣礼城市）"],
+  secondLang: ["A second language: its own rooms, members choose", "لغة ثانية: لها رومات خاصة، ويختار الأعضاء لغتهم", "Zweite Sprache: eigene Räume, Mitglieder wählen", "Deuxième langue : ses salons, les membres choisissent", "Segundo idioma: sus salas, los miembros eligen", "Второй язык: свои комнаты, участники выбирают", "第二语言：独立频道，成员自行选择"],
 };
 
 /** Localization map for a CMD entry, keyed the way the API expects */

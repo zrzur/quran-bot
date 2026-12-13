@@ -8,7 +8,7 @@
 import { readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle } from "@zrzur/sdk/bot";
-import { makeVideo, VIDEO_RECITERS } from "./video.js";
+import { caption as videoCaption, makeVideo, VIDEO_RECITERS } from "./video.js";
 import { THEMES } from "./footage.js";
 import { PASSAGES, passageId } from "./passages.js";
 import { publishEverywhere } from "./social.js";
@@ -212,9 +212,12 @@ export class DailyVideos {
     if (rooms.length) {
       const data = await readFile(entry.file);
       let ok = 0;
-      for (const room of rooms) {
+      for (const item of rooms) {
+        // a room is an id, or { channel, lang } in a server with a room per language
+        const room = item?.channel ?? item;
+        const text = item?.lang && item.lang !== "ar" ? videoCaption(this.quran, entry.surah, entry.from, entry.to, entry.reciter, item.lang) : entry.caption;
         try {
-          await this.client.messages.send(room, { content: entry.caption.split("\n#")[0].trim(), files: [{ name: `quran-${entry.surah}-${entry.from}.mp4`, data }] });
+          await this.client.messages.send(room, { content: text.split("\n#")[0].trim(), files: [{ name: `quran-${entry.surah}-${entry.from}.mp4`, data }] });
           ok += 1;
         } catch (error) {
           this.log.warn?.(`daily video ${id}: room ${room}: ${error.message}`);

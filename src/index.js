@@ -23,7 +23,7 @@ import { Quizzes } from "./quiz.js";
 import { Panels, findSurah } from "./panel.js";
 import { render as renderAnyCard } from "./cards.js";
 import { BOT, DailyVideos, videoConfig } from "./daily.js";
-import { buildHome } from "./home.js";
+import { buildHome, chooseLanguage } from "./home.js";
 import { findCities, splitCity } from "./cities.js";
 import { Submissions } from "./submissions.js";
 import { Footage } from "./footage.js";
@@ -97,10 +97,15 @@ const daily = new DailyVideos({
   // TikTok replaces the refresh token at each use: the latest is kept in the database
   platforms: platforms(env, { tiktok: { tokens: { get: () => store.get(BOT, "tiktok-refresh"), set: (v) => store.set(BOT, "tiktok-refresh", v) } } }),
   uiLang: () => (HOME ? scheduler.lang(HOME) : STATUS_LANG),
-  galleries: () => store.all("home").map((h) => h.value?.channels?.videos).filter(Boolean),
+  // every videos room: one per language where a server has several
+  galleries: () => store.all("home").flatMap(({ value: h }) => (h?.langs
+    ? Object.entries(h.langs).filter(([, c]) => c?.videos).map(([lang, c]) => ({ channel: c.videos, lang }))
+    : [h?.channels?.videos].filter(Boolean))),
 });
 // The bot's own Quran server, built by the bot (src/home.js); a person creates it and adds the bot
 const HOME = env.QURAN_HOME_SERVER || null;
+// its languages: each gets its own rooms, and members pick one with a button
+const HOME_LANGS = String(env.QURAN_HOME_LANGS ?? "ar,en").split(",").map((l) => l.trim()).filter((l) => LANGS.includes(l));
 // Videos members send in a server's inbox room become Quran videos (src/submissions.js)
 const submissions = new Submissions({
   client, store, quran, log, ffmpeg: FFMPEG, ffprobe: env.FFPROBE_PATH ?? "ffprobe",
@@ -262,6 +267,7 @@ const COMMANDS = [
       sub("server", "setServer", [
         opt("String", "city", "cityOpt", { max_length: 100, autocomplete: true }),
         opt("String", "country", "country", { max_length: 80 }),
+        opt("String", "second", "secondLang", { choices: LANGS.map((l) => ({ name: t("langName", l), value: l })) }),
       ]),
       sub("off", "setOff", [
         opt("String", "feature", "feature", {
@@ -323,7 +329,23 @@ function textOnly(view) {
 
 // ---- helpers ----------------------------------------------------------------------------------
 /** In a server: the language set with /setup language (Arabic until set); in DMs: the person's app */
-const langOf = (i) => (i.serverId ? scheduler.lang(i.serverId) : pickLang(i.locale));
+/** The role ids of the member behind an interaction */
+const roleIds = (i) => {
+  const roles = i.member?.roles ?? [];
+  return [...(roles.cache?.keys?.() ?? roles)].map(String);
+};
+/**
+ * The language of an answer: the room's (a server with a room per language), else the language
+ * the member chose there, else the server's; in a DM the person's own
+ */
+const langOf = (i) => {
+  if (!i.serverId) return pickLang(i.locale);
+  const room = store.get(i.serverId, "chanlang", {})?.[i.channelId];
+  if (room) return room;
+  const mine = roleIds(i);
+  const chosen = Object.entries(store.get(i.serverId, "langroles", {}) ?? {}).find(([, role]) => role && mine.includes(role));
+  return chosen?.[0] ?? scheduler.lang(i.serverId);
+};
 const isPrivate = (i, fallback = false) => {
   const v = i.option("private");
   return v === undefined || v === null ? fallback : v === true;
@@ -669,16 +691,19 @@ client.command("setup", needQuran(async (i) => {
       const country = picked.country || (city === "Makkah" ? "Saudi Arabia" : "");
       let home;
       try {
-        home = await buildHome({ client, store, server, me: client.user?._id ?? client.user?.id, panels, stationFor, log, lang: postLang, city, country, owner: server === HOME });
+        const second = i.option("second");
+        const langs = server === HOME ? HOME_LANGS : [postLang, ...(second && LANGS.includes(String(second)) ? [String(second)] : [])];
+        home = await buildHome({ client, store, server, me: client.user?._id ?? client.user?.id, panels, stationFor, log, lang: postLang, langs, city, country, owner: server === HOME });
       } catch (error) {
         log.warn(`[${server}] /setup server: ${error.message}`);
         return i.editReply({ content: t("createFailed", lang) });
       }
-      if (!Object.keys(home.channels).length) return i.editReply({ content: t("createFailed", lang) });
+      const own = home.langs[lang] ?? home.langs[postLang] ?? Object.values(home.langs)[0] ?? {};
+      if (!Object.keys(own).length) return i.editReply({ content: t("createFailed", lang) });
       return i.editReply({
         content: home.missing.length
           ? t("serverPartial", lang, { n: home.missing.length })
-          : t("serverDone", lang, { welcome: mention(home.channels.welcome), inbox: mention(home.channels.inbox) }),
+          : t("serverDone", lang, { welcome: mention(home.shared.start ?? own.welcome), inbox: mention(own.inbox) }),
       });
     }
     case "create": {
@@ -923,6 +948,15 @@ async function lockRooms(server, textId, voiceId) {
 client.component("video:", guard((i) => daily.onButton(i, canManage)));
 client.component("sub:", guard((i) => submissions.onButton(i)));
 
+// the language buttons of a server's start room: that language's rooms and answers
+client.component("lang:", guard(async (i) => {
+  const wanted = parts(i)[1];
+  const done = i.serverId && LANGS.includes(wanted)
+    ? await chooseLanguage({ client, store, server: i.serverId, user: i.user.id, lang: wanted })
+    : null;
+  return say(i, t(done ? "langChosen" : "failed", done ?? langOf(i)));
+}));
+
 client.component("panel:", guard(async (i) => {
   const lang = langOf(i);
   const server = i.serverId;
@@ -1061,9 +1095,9 @@ void showStatus();
   panels.refreshAll();
   if (HOME) {
     try {
-      const home = await buildHome({ client, store, server: HOME, me: client.user?._id ?? client.user?.id, panels, stationFor, log, owner: true });
+      const home = await buildHome({ client, store, server: HOME, me: client.user?._id ?? client.user?.id, panels, stationFor, log, langs: HOME_LANGS, owner: true });
       // the daily video is reviewed in the bot's own server unless .env names another room
-      daily.config.review ??= home.channels.dailyReview ?? null;
+      daily.config.review ??= home.shared.dailyReview ?? null;
       daily.config.reviewRole = home.role ?? null;
     } catch (error) {
       log.error(`home server ${HOME}: ${error.message}`);

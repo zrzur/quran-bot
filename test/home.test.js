@@ -4,7 +4,7 @@ import { mkdtemp, writeFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { Store } from "../src/db.js";
-import { buildHome, LAYOUT } from "../src/home.js";
+import { buildHome, chooseLanguage, LAYOUT } from "../src/home.js";
 import { Submissions, videosOf } from "../src/submissions.js";
 import { LANGS, t } from "../src/i18n.js";
 
@@ -17,6 +17,11 @@ function fakeClient() {
     servers: {
       fetch: async () => ({ channels: [...channels], roles: client.rolesMade }),
       ensureCategory: async (_s, title) => (calls.push(["category", title]), `cat-${title}`),
+      rest: { req: async (method, path, body) => calls.push(["patch", path, body]) },
+    },
+    members: {
+      addRole: async (_s, user, role) => calls.push(["addRole", user, role]),
+      removeRole: async (_s, user, role) => calls.push(["removeRole", user, role]),
     },
     rolesMade: {},
     roles: {
@@ -50,7 +55,10 @@ test("the home server is built once, its features switched on, and repaired late
   assert.equal(store.get("S", "lang"), "ar");
   assert.equal(store.get("S", "auto:ayat").channel, home.channels.ayat);
   assert.equal(store.get("S", "adhan").city, "Makkah");
-  assert.deepEqual(store.get("S", "submissions"), { inbox: home.channels.inbox, review: home.channels.subReview, gallery: home.channels.gallery, reviewRole: home.role, perDay: 3 });
+  assert.deepEqual(store.get("S", "submissions"), {
+    inbox: home.channels.inbox, review: home.channels.subReview, gallery: home.channels.gallery, reviewRole: home.role, perDay: 3,
+    inboxes: { [home.channels.inbox]: "ar" }, galleries: { ar: home.channels.gallery },
+  });
   assert.deepEqual(started, [home.channels.voice]);
   assert.equal(store.get("S", "panel").channel, home.channels.panel);
   // the staff rooms are hidden from everyone but the reviewers
@@ -75,6 +83,63 @@ test("any server: the same setup in its language and city, without the bot's own
   assert.ok(client.calls.some((c) => c[0] === "channel" && c[1] === "video-senden"));
   assert.equal(store.get("T", "adhan").city, "Berlin");
   assert.deepEqual(home.missing, []);
+});
+
+test("two languages: rooms per language, language roles, buttons, mirrored posts", async () => {
+  const client = fakeClient();
+  const store = new Store(":memory:");
+  const extra = [];
+  const panels = {
+    post: async (s, ch) => store.set(s, "panel", { channel: ch }),
+    extra: () => extra,
+    postExtra: async (_s, channel, lang) => extra.push({ channel, lang }),
+  };
+  const stationFor = () => ({ start: async (ch) => store.set("M", "voice", { channelId: ch }) });
+  const home = await buildHome({ client, store, server: "M", me: "BOT", panels, stationFor, log: {}, langs: ["ar", "en"], owner: true });
+  assert.deepEqual(home.missing, []);
+  assert.deepEqual(Object.keys(home.langRoles).sort(), ["ar", "en"]);
+  assert.ok(client.calls.some((c) => c[0] === "role" && c[1] === "English"));
+  assert.ok(client.calls.some((c) => c[0] === "channel" && c[1] === "welcome"), "English rooms in English");
+  assert.ok(client.calls.some((c) => c[0] === "channel" && c[1] === "الترحيب"));
+  // each language's rooms: hidden from everyone, open to that language's role
+  const en = home.langs.en;
+  assert.ok(client.calls.some((c) => c[0] === "perm" && c[1] === en.ayat && c[2] === "default" && c[4] === 1048576));
+  assert.ok(client.calls.some((c) => c[0] === "perm" && c[1] === en.ayat && c[2] === home.langRoles.en));
+  assert.ok(!client.calls.some((c) => c[0] === "perm" && c[1] === en.ayat && c[2] === home.langRoles.ar));
+  // the start room: one button per language
+  const chooser = client.calls.find((c) => c[0] === "send" && c[1] === home.shared.start);
+  assert.deepEqual(chooser[2].components[0].components.map((b) => b.custom_id), ["lang:ar", "lang:en"]);
+  // the other language gets the posts, the panel, its inbox and gallery
+  assert.deepEqual(store.get("M", "mirrors"), [{ lang: "en", channels: en }]);
+  assert.equal(store.get("M", "chanlang")[en.inbox], "en");
+  assert.deepEqual(extra, [{ channel: en.panel, lang: "en" }]);
+  const sub = store.get("M", "submissions");
+  assert.equal(sub.inboxes[en.inbox], "en");
+  assert.equal(sub.galleries.en, en.gallery);
+  // a welcome in each language
+  assert.ok(client.calls.some((c) => c[0] === "send" && c[1] === en.welcome && /Quran/.test(c[2].content)));
+
+  // a button: that language's role, the other one taken away
+  assert.equal(await chooseLanguage({ client, store, server: "M", user: "U", lang: "en" }), "en");
+  assert.ok(client.calls.some((c) => c[0] === "addRole" && c[1] === "U" && c[2] === home.langRoles.en));
+  assert.ok(client.calls.some((c) => c[0] === "removeRole" && c[1] === "U" && c[2] === home.langRoles.ar));
+});
+
+test("an Arabic-only server gains English: its rooms stay and are split by language", async () => {
+  const client = fakeClient();
+  const store = new Store(":memory:");
+  const panels = { post: async (s, ch) => store.set(s, "panel", { channel: ch }), extra: () => [], postExtra: async () => {} };
+  const stationFor = () => ({ start: async (ch) => store.set("A", "voice", { channelId: ch }) });
+  const first = await buildHome({ client, store, server: "A", me: "BOT", panels, stationFor, log: {}, owner: true });
+  const before = client.calls.length;
+  const home = await buildHome({ client, store, server: "A", me: "BOT", panels, stationFor, log: {}, langs: ["ar", "en"], owner: true });
+  assert.equal(home.langs.ar.ayat, first.channels.ayat, "the Arabic rooms are kept");
+  assert.equal(home.shared.voice, first.channels.voice);
+  const after = client.calls.slice(before);
+  assert.ok(!after.some((c) => c[0] === "channel" && c[1] === "الترحيب"), "no Arabic room made twice");
+  assert.ok(after.some((c) => c[0] === "perm" && c[1] === first.channels.ayat && c[2] === home.langRoles.ar));
+  assert.ok(after.some((c) => c[0] === "send" && c[1] === home.shared.start));
+  assert.ok(!after.some((c) => c[0] === "send" && c[1] === first.channels.welcome), "the Arabic welcome is not posted again");
 });
 
 test("every new text in the seven languages", () => {
@@ -156,4 +221,19 @@ test("the scene of a clip picks its ayahs: night, water, green, mountains", asyn
   assert.equal(themeOf(measure(frame([160, 200, 235], [40, 120, 40]))), "green");
   assert.equal(themeOf(measure(frame([140, 180, 220], [140, 100, 70]))), "mountains");
   for (const list of Object.values(THEMED)) assert.ok(list.length >= 4);
+});
+
+test("a scheduled post goes to each language's room, the same pick in each language", async () => {
+  const { Scheduler } = await import("../src/scheduler.js");
+  const store = new Store(":memory:");
+  const sent = [];
+  const client = { send: async (channel, message) => sent.push([channel, message.content]) };
+  const scheduler = new Scheduler({ client, store, quran: { ready: true }, azkar: {}, prayer: {}, log: { warn() {}, error() {} } });
+  scheduler.pick = async () => "P1";
+  scheduler.build = async (_feature, lang, picked) => ({ content: `${lang}:${picked}` });
+  store.set("S", "lang", "ar");
+  store.set("S", "auto:duas", { channel: "ar-duas", every: 60, last: 0 });
+  store.set("S", "mirrors", [{ lang: "en", channels: { duas: "en-duas" } }]);
+  await scheduler.tick(new Date());
+  assert.deepEqual(sent, [["ar-duas", "ar:P1"], ["en-duas", "en:P1"]]);
 });

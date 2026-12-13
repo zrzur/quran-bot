@@ -44,6 +44,21 @@ export class Scheduler {
     clearInterval(this.timer);
   }
 
+  /** The other languages' rooms of a server: [{ lang, channels: { ayat, azkar, duas, prayer } }] */
+  mirrors(serverId) {
+    return (this.store.get(serverId, "mirrors", []) ?? []).filter((m) => LANGS.includes(m?.lang));
+  }
+
+  /** Post the same thing in each other language's room of this kind */
+  async #mirror(server, room, what, make) {
+    for (const m of this.mirrors(server)) {
+      const channel = m.channels?.[room];
+      if (!channel) continue;
+      const message = await make(m.lang);
+      if (message) await this.#post(server, channel, message, `${what} ${m.lang}`);
+    }
+  }
+
   lang(serverId) {
     const lang = this.store.get(serverId, "lang", "ar");
     return LANGS.includes(lang) ? lang : "ar";
@@ -69,10 +84,13 @@ export class Scheduler {
           if (now - (value.last ?? 0) < value.every * 60_000) continue;
           // save first: a failing channel is tried again next interval, not every tick
           this.store.patch(server, `auto:${feature}`, { last: now.getTime() });
-          const message = await this.build(feature, this.lang(server));
+          const picked = await this.pick(feature);
+          if (!picked) continue;
+          const message = await this.build(feature, this.lang(server), picked);
           if (!message) continue;
           if (value.role) message.content = `<@&${value.role}>`;
           await this.#post(server, value.channel, message, feature);
+          await this.#mirror(server, feature, feature, (lang) => this.build(feature, lang, picked));
         }
       }
       for (const { server, value } of this.store.all("adhan")) {
@@ -89,13 +107,18 @@ export class Scheduler {
     }
   }
 
-  async build(feature, lang) {
-    if (feature === "ayat") {
-      const at = this.quran.random();
-      return this.withCard((card) => ayahPost(this.quran, at.surah, at.ayah, lang, card));
-    }
-    const picked = await this.azkar.random(feature === "duas" ? AUTO_DUAS : AUTO_AZKAR);
+  /** What to post: one pick, so every language posts the same ayah or dhikr */
+  async pick(feature) {
+    if (feature === "ayat") return this.quran.random();
+    return this.azkar.random(feature === "duas" ? AUTO_DUAS : AUTO_AZKAR);
+  }
+
+  async build(feature, lang, picked = null) {
+    picked ??= await this.pick(feature);
     if (!picked) return null;
+    if (feature === "ayat") {
+      return this.withCard((card) => ayahPost(this.quran, picked.surah, picked.ayah, lang, card));
+    }
     return this.withCard((card) => dhikrPost(picked.chapter, picked.item, lang, feature === "duas" ? "duaTitle" : "dhikrTitle", card));
   }
 
@@ -144,12 +167,14 @@ export class Scheduler {
       if (kind === "adhan") {
         const message = await this.withCard((card) => adhanPost(key, cfg.city, lang, cfg.role, times.timings[key], card));
         await this.#post(server, cfg.channel, message, `adhan ${key}`);
+        await this.#mirror(server, "prayer", `adhan ${key}`, (l) => this.withCard((card) => adhanPost(key, cfg.city, l, null, times.timings[key], card)));
       } else {
         const chapter = this.azkar.chapter(MORNING_EVENING);
         const items = await this.azkar.items(MORNING_EVENING).catch(() => []);
         if (chapter && items.length) {
           const message = await this.withCard((card) => morningEveningPost(chapter, items, lang, evening, card));
           await this.#post(server, cfg.channel, message, `${key} azkar`);
+          await this.#mirror(server, "prayer", `${key} azkar`, (l) => this.withCard((card) => morningEveningPost(chapter, items, l, evening, card)));
         }
       }
     }
@@ -182,6 +207,7 @@ export class Scheduler {
       const message = await this.withCard((card) => jumuahView(this.quran, key, lang, ctx, card));
       if (cfg.role) message.content = `<@&${cfg.role}>`;
       await this.#post(server, cfg.channel, message, `friday ${key}`);
+      await this.#mirror(server, "prayer", `friday ${key}`, (l) => this.withCard((card) => jumuahView(this.quran, key, l, ctx, card)));
     }
   }
 

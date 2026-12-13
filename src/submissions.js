@@ -30,6 +30,9 @@ export function videosOf(message) {
   return list.filter((a) => VIDEO.test(a.contentType ?? "") || VIDEO_NAME.test(a.name ?? ""));
 }
 
+/** The gallery of a language (one per language), else the server's one */
+const galleryOf = (cfg, lang) => cfg.galleries?.[lang] ?? cfg.gallery;
+
 export class Submissions {
   constructor({ client, store, quran, work, log = console, ffmpeg = "ffmpeg", ffprobe = "ffprobe", langOf, canManage, fetchImpl = fetch, brand = "zrzur.com", videoLang = "ar" }) {
     Object.assign(this, { client, store, quran, work, log, ffmpeg, ffprobe, langOf, canManage, fetch: fetchImpl, brand, videoLang });
@@ -45,10 +48,12 @@ export class Submissions {
   async onMessage(message) {
     const server = message.guildId;
     const cfg = server && this.config(server);
-    if (!cfg || message.channelId !== cfg.inbox || message.author?.bot) return;
+    if (!cfg || message.author?.bot) return;
+    // each language has its own inbox; the reply and the video speak the inbox's language
+    const lang = cfg.inboxes?.[message.channelId] ?? (message.channelId === cfg.inbox ? this.langOf(server) : null);
+    if (!lang) return;
     const videos = videosOf(message);
     if (!videos.length) return;
-    const lang = this.langOf(server);
     const user = message.author.id;
 
     // a few a day per person: the bot makes them one at a time
@@ -63,7 +68,7 @@ export class Submissions {
     today.users[user] = used + take.length;
     this.store.set(server, "subcount", today);
 
-    for (const a of take) this.queue.push({ server, channel: message.channelId, message: message.id, user, url: a.url, name: a.name });
+    for (const a of take) this.queue.push({ server, channel: message.channelId, message: message.id, user, url: a.url, name: a.name, lang });
     const ahead = this.queue.length - take.length + (this.running ? 1 : 0);
     await this.#reply(message, `${t("subGot", lang, { user: `<@${user}>` })}${ahead > 0 ? ` ${t("subQueued", lang, { n: ahead })}` : ""}`);
     void this.#work();
@@ -92,7 +97,7 @@ export class Submissions {
           await this.#make(job);
         } catch (error) {
           this.log.warn?.(`[${job.server}] submission ${job.message}: ${error.message}`);
-          await this.#reply({ channelId: job.channel, id: job.message, guildId: job.server }, t(error.lengthProblem ? "subBadLength" : "subFailed", this.langOf(job.server), { min: MIN_SECONDS, max: MAX_SECONDS }));
+          await this.#reply({ channelId: job.channel, id: job.message, guildId: job.server }, t(error.lengthProblem ? "subBadLength" : "subFailed", job.lang ?? this.langOf(job.server), { min: MIN_SECONDS, max: MAX_SECONDS }));
           await rm(join(this.work, `sub-${job.message}`), { recursive: true, force: true });
         }
       }
@@ -143,7 +148,7 @@ export class Submissions {
     const [surah, from, to] = passage;
     const out = join(dir, `quran-${Date.now().toString(36)}.mp4`);
     const make = (who) => makeVideo({
-      quran: this.quran, surah, from, to, reciter: who, background: source, still: false, lang: this.videoLang, brand: this.brand,
+      quran: this.quran, surah, from, to, reciter: who, background: source, still: false, lang: job.lang && job.lang !== "ar" ? job.lang : this.videoLang, brand: this.brand,
       work: join(dir, "parts"), out, maxSeconds: 90, ffmpeg: this.ffmpeg, ffprobe: this.ffprobe, log: this.log,
     });
     let made = await make(reciter);
@@ -173,7 +178,8 @@ export class Submissions {
     pending[id] = { ...job, file: out, surah, from, to: made.to, reciter, caption: made.caption, review: sent?._id ?? null, made: Date.now(), passage: pid };
     this.store.set(job.server, "subpending", pending);
     // the finished video goes back to its sender at once, under their clip
-    await this.#reply({ channelId: job.channel, id: job.message, guildId: job.server }, t("subReady", lang, { channel: `<#${cfg.gallery}>` }), [{ name, data }]);
+    const own = job.lang ?? lang;
+    await this.#reply({ channelId: job.channel, id: job.message, guildId: job.server }, t("subReady", own, { channel: `<#${galleryOf(cfg, own)}>` }), [{ name, data }]);
   }
 
   /** May this person review? The review role, or Manage Channel */
@@ -201,7 +207,7 @@ export class Submissions {
       delete pending[id];
       this.store.set(server, "subpending", pending);
       await i.update({ components: [], content: `${was}\n\n**${t("subRejectedBy", lang, { user: who })}**` });
-      await this.#reply(back, t("subRejected", lang));
+      await this.#reply(back, t("subRejected", entry.lang ?? lang));
       await rm(join(this.work, `sub-${id}`), { recursive: true, force: true });
       return;
     }
@@ -217,12 +223,14 @@ export class Submissions {
     if (action === "ok") {
       delete pending[id];
       this.store.set(server, "subpending", pending);
-      await i.update({ components: [], content: `${was}\n\n**${t("subApprovedBy", lang, { user: who, channel: `<#${cfg.gallery}>` })}**` });
-        await this.client.messages.send(cfg.gallery, {
-        content: `${entry.caption.split("\n#")[0].trim()}\n\n${t("subBy", lang, { user: `<@${entry.user}>` })}`,
+      const own = entry.lang ?? lang;
+      const gallery = galleryOf(cfg, own);
+      await i.update({ components: [], content: `${was}\n\n**${t("subApprovedBy", lang, { user: who, channel: `<#${gallery}>` })}**` });
+      await this.client.messages.send(gallery, {
+        content: `${entry.caption.split("\n#")[0].trim()}\n\n${t("subBy", own, { user: `<@${entry.user}>` })}`,
         files: [{ name: `quran-${entry.surah}-${entry.from}.mp4`, data: await readFile(entry.file) }],
       });
-      await this.#reply(back, t("subApproved", lang, { channel: `<#${cfg.gallery}>` }));
+      await this.#reply(back, t("subApproved", own, { channel: `<#${gallery}>` }));
       await rm(join(this.work, `sub-${id}`), { recursive: true, force: true });
     }
   }

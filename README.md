@@ -8,6 +8,10 @@ Russian, Simplified Chinese). Every server sets it up for itself.
   members send their own clips (made into Quran videos), the recitation panel and its 24-hour
   voice room, a hidden review room and a "Video reviewer" role, all switched on, with a welcome.
   Run again, it adds only what is missing.
+- **Two languages in one server.** `/setup server second:English` gives each language its own
+  rooms and a role. Members pick their language with a button in the start room and then see
+  only that language's rooms. Posts, the adhan, the panel, video replies and command answers all
+  come in that language; the recitation room is shared.
 - **Or just the recitation.** `/setup create` makes a *Holy Quran* category with a
   read-only text room for the live panel and a listen-only voice room, and starts the recitation.
 - **A live panel** pinned in a text room: the surah now reciting, since when, its ayahs, juz and
@@ -206,7 +210,15 @@ adhan and Friday posts for the city given, Makkah by default, the 24-hour recita
 daily video is approved, it is posted in the Quran videos room of every server with this setup,
 as well as on the bot's social accounts.
 
-The bot's own server, if it has one (`QURAN_HOME_SERVER`), is built the same way at every start,
+With `second` (another language) each language gets its own rooms, named in it, and a role of
+its name; a start room for everyone has one button per language. A member's choice gives them
+that role and takes the other away. The posts are made once and posted in each language's room
+(the same ayah or dhikr), each language has its own panel, inbox and gallery, and every answer
+follows the room it is asked in, else the member's language. An existing one-language setup
+keeps its rooms: they become the first language's.
+
+The bot's own server, if it has one (`QURAN_HOME_SERVER`, in the languages of
+`QURAN_HOME_LANGS`, by default `ar,en`), is built the same way at every start,
 with one more hidden room where the daily video is reviewed.
 
 **Member videos.** In the "send a video" room members post their own clips (4 s to 2 min, up to
@@ -226,6 +238,7 @@ member videos room with the sender named. Member videos never go to the social a
 | `src/daily.js` | the daily videos: schedule, review buttons, publishing, history |
 | `src/passages.js` | the passages of the daily videos |
 | `src/submissions.js` | member videos: a clip sent in the inbox room becomes a Quran video, reviewed, then posted in the gallery |
+| `scripts/server-art.js` | draws the Quran server's icon and banner |
 | `src/home.js` | builds the bot's own Quran server (`QURAN_HOME_SERVER`): rooms, reviewer role, features, welcome |
 | `src/cards.js` | image posts (@napi-rs/canvas; Amiri, Scheherazade New, Noto Sans and Noto Serif in `assets/fonts`, SIL OFL; photos in `assets/photos`) |
 | `src/azkar-titles.js`, `src/names-meanings.js` | chapter titles and name meanings in six languages |
