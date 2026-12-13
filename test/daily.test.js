@@ -77,3 +77,24 @@ test("off until there is somewhere to send the video", () => {
   const auto = new DailyVideos({ client: {}, store: new Store(":memory:"), quran: {}, footage: {}, platforms: [{ name: "x" }], work: ".", config: videoConfig({ VIDEO_AUTO_PUBLISH: "true" }) });
   assert.equal(auto.enabled, true);
 });
+
+test("a video every so many minutes, and the owner's clips made as long as they are", async () => {
+  const c = videoConfig({ VIDEO_EVERY_MINUTES: "60", VIDEO_REVIEW_CHANNEL: "R" });
+  assert.equal(c.every, 60);
+  assert.equal(c.style, "night");
+  assert.equal(videoConfig({ VIDEO_TIMES: "" , VIDEO_EVERY_MINUTES: "x" }).every, 0);
+  let now = new Date("2026-12-14T03:00:00Z");
+  const daily = new DailyVideos({ client: {}, store: new Store(":memory:"), quran: {}, footage: {}, platforms: [], work: ".", config: videoConfig({ VIDEO_TIMES: "", VIDEO_EVERY_MINUTES: "60", VIDEO_REVIEW_CHANNEL: "R" }), now: () => now, log: {} });
+  assert.equal(daily.enabled, true, "on with only a pace");
+  const runs = [];
+  daily.run = async (reason, clip) => { runs.push([reason, clip?.seconds ?? null]); return null; };
+  await daily.tick();
+  await daily.tick();
+  assert.deepEqual(runs, [["every", null]], "once, then not before the hour is up");
+  now = new Date("2026-12-14T04:00:30Z");
+  await daily.tick();
+  assert.equal(runs.length, 2);
+  daily.fromClip({ file: join(tmpdir(), "no-such-clip.mp4"), seconds: 17 });
+  await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual(runs.at(-1), ["clip", 17]);
+});

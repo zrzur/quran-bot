@@ -10,6 +10,10 @@ import { join } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { PHOTOS } from "./cards.js";
+import { sceneOf } from "./scene.js";
+
+/** The lightest a night clip may be, on average (0 black, 1 white) */
+export const NIGHT_LIGHT = 0.36;
 
 /** Calm nature only: mountains, forests, sea, sky; never people, cities or animals */
 export const THEMES = [
@@ -17,6 +21,24 @@ export const THEMES = [
   "ocean waves slow", "clouds over mountains", "waterfall forest", "desert dunes", "starry night sky",
   "green valley", "snowy mountains", "river in forest", "sunrise over mountains",
 ];
+/**
+ * Night scenes for the "night" style (Maher, 2026-12-13, after two Instagram clips): rain or snow
+ * falling in a lamp's light, wet leaves at night. A lamp, a wall or a parked car may be in them;
+ * people and animals never.
+ */
+export const NIGHT_THEMES = [
+  "rain at night", "snow falling at night", "rain street lamp", "snowfall street light", "rain on leaves night",
+  "heavy rain night", "rain drops night", "snow night",
+];
+// people and animals: never, in any style; at night also nothing busy or made-up
+const LIVING = /\b(person|people|man|men|woman|women|girls?|boys?|child|children|kids?|couples?|hikers?|tourists?|walking|selfie|crowd|face|hands?|human|smoking|model|fashion|portrait|lifestyle|umbrella|driving|drives?|traffic|highway|retro|neon|fireworks?|festival|celebration|christmas|animation|illustration|cartoon|covid|virus|telephone|smartphone|screen|sport|basketball|eating|dogs?|cats?|horses?|cows?|birds?|animals?|insects?|deer)\b/i;
+// a night clip shows rain or snow falling, and it is night, or a lamp's light
+const WEATHER = /\b(rain|raining|rainy|raindrops?|rainfall|downpour|drizzle|snow|snowing|snowfall|snowflakes?|falling[- ]snow|snowstorm)\b/i;
+const DARK = /\b(night|dark|darkness|evening|dusk|twilight|street ?lights?|street ?lamps?|streetlamp|lamp|lantern|moody|backlit|glow|moonlight)\b/i;
+/** Whether a clip's words fit: the night style asks for falling rain or snow in the dark */
+export function fitsStyle(text, night = false) {
+  return night ? !LIVING.test(text) && WEATHER.test(text) && DARK.test(text) : !PEOPLE.test(text);
+}
 // people, anything man-made (a pool, a fountain, a city, a road) and animals
 const PEOPLE = new RegExp(`\\b(${[
   "person", "people", "man", "men", "woman", "women", "girl", "boy", "child", "kids?", "couple", "hikers?", "tourists?", "walking", "selfie", "crowd", "face",
@@ -40,16 +62,16 @@ export function pixabayFile(hit) {
 }
 
 /** A suitable clip from Pixabay hits, or null */
-export function pickPixabay(hits, { minSeconds = 10, avoid = new Set() } = {}) {
-  const fits = hits.filter((h) => h.duration >= minSeconds && !avoid.has(`pixabay-${h.id}`) && !PEOPLE.test(h.tags ?? "") && pixabayFile(h));
+export function pickPixabay(hits, { minSeconds = 10, avoid = new Set(), night = false } = {}) {
+  const fits = hits.filter((h) => h.duration >= minSeconds && !avoid.has(`pixabay-${h.id}`) && fitsStyle(h.tags ?? "", night) && pixabayFile(h));
   return fits[Math.floor(Math.random() * fits.length)] ?? null;
 }
 
 /** A suitable clip from Coverr hits, or null */
-export function pickCoverr(hits, { minSeconds = 10, avoid = new Set() } = {}) {
+export function pickCoverr(hits, { minSeconds = 10, avoid = new Set(), night = false } = {}) {
   const fits = hits.filter((h) =>
     h.duration >= minSeconds && !avoid.has(`coverr-${h.id}`) && h.urls?.mp4 && !h.is_ai_generated && !h.is_premium &&
-    !PEOPLE.test(`${h.title ?? ""} ${h.description ?? ""} ${(h.tags ?? []).join(" ")}`));
+    fitsStyle(`${h.title ?? ""} ${h.description ?? ""} ${(h.tags ?? []).join(" ")}`, night));
   // the sharpest first: a portrait clip, or a large landscape one cropped to portrait
   const best = fits.filter((h) => h.is_vertical || (h.max_height ?? 0) >= 1080);
   const pool = best.length ? best : fits;
@@ -57,18 +79,18 @@ export function pickCoverr(hits, { minSeconds = 10, avoid = new Set() } = {}) {
 }
 
 /** A suitable clip from a Pexels search result, or null */
-export function pickVideo(videos, { minSeconds = 10, avoid = new Set() } = {}) {
+export function pickVideo(videos, { minSeconds = 10, avoid = new Set(), night = false } = {}) {
   const fits = videos.filter((v) =>
-    v.duration >= minSeconds && !avoid.has(v.id) && !PEOPLE.test(`${v.url ?? ""} ${v.user?.name ?? ""}`) && bestFile(v));
+    v.duration >= minSeconds && !avoid.has(v.id) && fitsStyle(`${(v.url ?? "").replace(/[-/]/g, " ")} ${v.user?.name ?? ""}`, night) && bestFile(v));
   return fits[Math.floor(Math.random() * fits.length)] ?? null;
 }
 
 export class Footage {
   constructor({
     apiKey = process.env.PEXELS_API_KEY, pixabayKey = process.env.PIXABAY_API_KEY, coverrKey = process.env.COVERR_API_KEY,
-    dir, assets, fetchImpl = fetch, log = console,
+    dir, assets, fetchImpl = fetch, log = console, ffmpeg = "ffmpeg", ffprobe = "ffprobe",
   }) {
-    Object.assign(this, { apiKey, pixabayKey, coverrKey, dir, assets, fetch: fetchImpl, log });
+    Object.assign(this, { apiKey, pixabayKey, coverrKey, dir, assets, fetch: fetchImpl, log, ffmpeg, ffprobe });
     this.used = new Set(); // clips already used in this run
   }
 
@@ -77,22 +99,38 @@ export class Footage {
    * @param minSeconds  the clip loops if it is shorter than the video; shorter than this looks cut
    */
   async pick({ theme = THEMES[Math.floor(Math.random() * THEMES.length)], minSeconds = 10 } = {}) {
+    const night = NIGHT_THEMES.includes(theme);
     // the sources in a random order, so the videos do not all look alike
     const sources = [
-      this.coverrKey && (() => this.#coverr(theme, minSeconds)),
-      this.apiKey && (() => this.#pexels(theme, minSeconds)),
-      this.pixabayKey && (() => this.#pixabay(theme, minSeconds)),
+      this.coverrKey && (() => this.#coverr(theme, minSeconds, night)),
+      this.apiKey && (() => this.#pexels(theme, minSeconds, night)),
+      this.pixabayKey && (() => this.#pixabay(theme, minSeconds, night)),
     ].filter(Boolean).sort(() => Math.random() - 0.5);
-    for (const source of sources) {
-      try {
-        const clip = await source();
-        if (clip) return clip;
-      } catch (error) {
-        this.log.warn?.(`footage: ${error.message}`);
+    // a night clip must look like night: white words need a dark picture (its words can say
+    // "rain, dark" over a grey day sky); a bright one is set aside and the next one tried
+    for (let round = 0; round < (night ? 6 : 1); round++) {
+      for (const source of sources) {
+        try {
+          const clip = await source();
+          if (!clip) continue;
+          if (night && !(await this.dark(clip.file))) {
+            this.log.info?.(`footage: ${clip.key} too bright for the night style`);
+            continue;
+          }
+          return clip;
+        } catch (error) {
+          this.log.warn?.(`footage: ${error.message}`);
+        }
       }
     }
     const name = PHOTOS[Math.floor(Math.random() * PHOTOS.length)];
     return { file: join(this.assets, "photos", `${name}.jpg`), still: true, credit: null, theme: name };
+  }
+
+  /** Whether a clip is dark enough for white words (its frames' mean lightness) */
+  async dark(file) {
+    const scene = await sceneOf(file, { ffmpeg: this.ffmpeg, ffprobe: this.ffprobe });
+    return !scene || (scene.top.light + scene.bottom.light) / 2 <= NIGHT_LIGHT;
   }
 
   async #download(url, file) {
@@ -103,7 +141,7 @@ export class Footage {
     await pipeline(Readable.fromWeb(body.body), createWriteStream(file));
   }
 
-  async #coverr(theme, minSeconds) {
+  async #coverr(theme, minSeconds, night) {
     const search = async (vertical) => {
       const filter = vertical ? "is_vertical:true,-is_ai_generated:true" : "-is_ai_generated:true";
       const url = `https://api.coverr.co/videos?query=${encodeURIComponent(theme)}&urls=true&page_size=50&filter=${encodeURIComponent(filter)}`;
@@ -112,7 +150,7 @@ export class Footage {
       return (await res.json()).hits ?? [];
     };
     // portrait clips first; landscape ones are cropped
-    const hit = pickCoverr(await search(true), { minSeconds, avoid: this.used }) ?? pickCoverr(await search(false), { minSeconds, avoid: this.used });
+    const hit = pickCoverr(await search(true), { minSeconds, avoid: this.used, night }) ?? pickCoverr(await search(false), { minSeconds, avoid: this.used, night });
     if (!hit) return null;
     this.used.add(`coverr-${hit.id}`);
     const file = join(this.dir, `coverr-${hit.id}.mp4`);
@@ -122,11 +160,11 @@ export class Footage {
     return { file, still: false, credit: "Video: Coverr (coverr.co)", theme, id: hit.id, key: `coverr-${hit.id}`, title: hit.title };
   }
 
-  async #pixabay(theme, minSeconds) {
+  async #pixabay(theme, minSeconds, night) {
     const url = `https://pixabay.com/api/videos/?key=${encodeURIComponent(this.pixabayKey)}&q=${encodeURIComponent(theme)}&video_type=film&safesearch=true&per_page=50`;
     const res = await this.fetch(url);
     if (!res.ok) throw new Error(`Pixabay search: HTTP ${res.status}`);
-    const hit = pickPixabay((await res.json()).hits ?? [], { minSeconds, avoid: this.used });
+    const hit = pickPixabay((await res.json()).hits ?? [], { minSeconds, avoid: this.used, night });
     if (!hit) return null;
     this.used.add(`pixabay-${hit.id}`);
     const best = pixabayFile(hit);
@@ -135,11 +173,11 @@ export class Footage {
     return { file, still: false, credit: `Video: ${hit.user ?? "Pixabay"} (Pixabay)`, theme, id: hit.id, key: `pixabay-${hit.id}` };
   }
 
-  async #pexels(theme, minSeconds) {
+  async #pexels(theme, minSeconds, night) {
     const url = `https://api.pexels.com/videos/search?query=${encodeURIComponent(theme)}&orientation=portrait&size=medium&per_page=40`;
     const res = await this.fetch(url, { headers: { Authorization: this.apiKey } });
     if (!res.ok) throw new Error(`Pexels search: HTTP ${res.status}`);
-    const video = pickVideo((await res.json()).videos ?? [], { minSeconds, avoid: this.used });
+    const video = pickVideo((await res.json()).videos ?? [], { minSeconds, avoid: this.used, night });
     if (!video) return null;
     this.used.add(video.id);
     const best = bestFile(video);

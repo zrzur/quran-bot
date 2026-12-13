@@ -9,7 +9,7 @@ import { readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle } from "@zrzur/sdk/bot";
 import { caption as videoCaption, makeVideo, VIDEO_RECITERS } from "./video.js";
-import { THEMES } from "./footage.js";
+import { NIGHT_THEMES, THEMES } from "./footage.js";
 import { PASSAGES, passageId } from "./passages.js";
 import { publishEverywhere } from "./social.js";
 import { surahName, t } from "./i18n.js";
@@ -34,6 +34,9 @@ export function videoConfig(env = process.env) {
     lang: env.VIDEO_LANG ?? "ar",
     reciters: reciters.length ? reciters : Object.keys(VIDEO_RECITERS),
     brand: env.VIDEO_BRAND === "none" ? null : (env.VIDEO_BRAND ?? "zrzur.com"),
+    style: env.VIDEO_STYLE === "day" ? "day" : "night",
+    // a video every so many minutes, day and night (0: only at the times above)
+    every: Math.max(0, Number(env.VIDEO_EVERY_MINUTES ?? 0) || 0),
   };
 }
 
@@ -84,7 +87,7 @@ export class DailyVideos {
 
   /** On when it can do something with what it makes */
   get enabled() {
-    return this.config.times.length > 0 && Boolean(this.config.review || (this.config.auto && (this.platforms.length || this.galleries().length)));
+    return (this.config.times.length > 0 || this.config.every > 0) && Boolean(this.config.review || (this.config.auto && (this.platforms.length || this.galleries().length)));
   }
 
   get state() {
@@ -113,19 +116,49 @@ export class DailyVideos {
     if (this.busy) return;
     const state = this.state;
     const slot = dueSlot(this.config.times, localNow(this.config.tz, this.now()), state.done);
-    if (!slot) return this.#expire(state);
+    // between the times: one every `every` minutes, counted from the last one made
+    const due = !slot && this.config.every > 0 && this.now().getTime() - (state.last ?? 0) >= this.config.every * 60_000;
+    if (!slot && !due) return this.#expire(state);
+    if (due) {
+      state.last = this.now().getTime();
+      this.save(state);
+      await this.run("every");
+      return;
+    }
     // marked before the work, so a failing video does not run again and again
     state.done = [...state.done, slot].slice(-30);
     this.save(state);
     await this.run(slot);
   }
 
+  /**
+   * A clip the owner sent (the studio room): made into a video as long as the clip, at least
+   * 12 seconds, and sent for review like the others. One at a time, in order.
+   */
+  fromClip(clip) {
+    (this.clips ??= []).push(clip);
+    void this.#drainClips();
+  }
+
+  async #drainClips() {
+    while (this.clips?.length && !this.busy) {
+      const clip = this.clips.shift();
+      try {
+        await this.run("clip", clip);
+      } catch (error) {
+        this.log.warn?.(`daily video from a clip: ${error.message}`);
+      } finally {
+        await rm(clip.file, { force: true });
+      }
+    }
+  }
+
   /** Make one video and send it for review or publish it. @returns the entry */
-  async run(reason = "by hand") {
+  async run(reason = "by hand", clip = null) {
     if (this.busy) return null;
     this.busy = true;
     try {
-      const entry = await this.#make(reason);
+      const entry = await this.#make(reason, clip);
       if (this.config.review) await this.#ask(entry);
       else if (this.config.auto) await this.publish(entry.id);
       return entry;
@@ -134,32 +167,47 @@ export class DailyVideos {
       return null;
     } finally {
       this.busy = false;
+      // clips that came in meanwhile go first
+      if (this.clips?.length) setTimeout(() => void this.#drainClips(), 0);
     }
   }
 
-  async #make(reason) {
+  async #make(reason, clip = null) {
     const state = this.state;
     if (!state.order?.length || state.pos >= state.order.length) Object.assign(state, { order: shuffled(PASSAGES.length), pos: 0 });
     const [surah, from, to] = PASSAGES[state.order[state.pos] % PASSAGES.length];
     let reciter = this.config.reciters[state.reciter % this.config.reciters.length];
     state.pos += 1;
     state.reciter += 1;
+    // the night style for every video (Maher, 2026-12-13: "always like this"): rain or snow at
+    // night, a few small words at a time; VIDEO_STYLE=day brings the old look back
+    const style = this.config.style ?? "night";
     this.save(state);
 
-    const theme = THEMES[Math.floor(Math.random() * THEMES.length)];
-    // clips a reviewer turned down are never taken again
-    for (const key of state.rejected ?? []) this.footage.used?.add(key);
-    const bg = await this.footage.pick({ theme, minSeconds: 8 });
+    const themes = style === "night" ? NIGHT_THEMES : THEMES;
+    const theme = themes[Math.floor(Math.random() * themes.length)];
+    // clips a reviewer turned down are never taken again, nor the last ones used
+    for (const key of [...(state.rejected ?? []), ...(state.clips ?? [])]) this.footage.used?.add(key);
+    const bg = clip
+      ? { file: clip.file, still: false, credit: null, theme: "clip", key: null }
+      : await this.footage.pick({ theme, minSeconds: 8 });
+    if (bg.key) {
+      const after = this.state;
+      after.clips = [...(after.clips ?? []), bg.key].slice(-300);
+      this.save(after);
+    }
+    // a clip's video is as long as the clip (at least 12 s): its ayahs end with it
+    const maxSeconds = clip ? Math.max(12, Math.round(clip.seconds) + 2) : 90;
     const id = `${Date.now().toString(36)}`;
     const out = join(this.work, `quran-${id}.mp4`);
     const make = (who) => makeVideo({
-      quran: this.quran, surah, from, to, reciter: who, background: bg.file, still: bg.still, lang: this.config.lang,
-      brand: this.config.brand, work: join(this.work, `parts-${id}`), out, maxSeconds: 90,
+      quran: this.quran, surah, from, to, reciter: who, background: bg.file, still: bg.still, lang: this.config.lang, style: bg.still ? "day" : style,
+      brand: this.config.brand, work: join(this.work, `parts-${id}`), out, maxSeconds,
       ffmpeg: this.ffmpeg, ffprobe: this.ffprobe, log: this.log,
     });
     let made = await make(reciter);
     // a slow (mujawwad) recitation too long for the whole passage: a quicker one, not a cut passage
-    if (made.to < to && reciter !== "ar.alafasy") {
+    if (made.to < to && reciter !== "ar.alafasy" && !clip) {
       this.log.info?.(`daily video: ${passageId([surah, from, to])} too long with ${reciter}, made with ar.alafasy`);
       reciter = "ar.alafasy";
       made = await make(reciter);
@@ -168,8 +216,8 @@ export class DailyVideos {
     if (made.to < to) this.log.warn?.(`daily video: ${passageId([surah, from, to])} cut at ayah ${made.to} (too long)`);
     const caption = [made.caption, bg.credit, "zrzur.com"].filter(Boolean).join("\n");
     const entry = {
-      id, file: out, surah, from, to: made.to, reciter, seconds: made.seconds, theme: bg.theme, credit: bg.credit, clip: bg.key ?? null,
-      caption, title: titleFor(surah, from, made.to, reciter, this.config.lang), made: Date.now(), reason,
+      id, file: out, surah, from, to: made.to, reciter, style: made.style, seconds: made.seconds, theme: bg.theme, credit: bg.credit, clip: bg.key ?? null,
+      caption, title: titleFor(surah, from, made.to, reciter, this.config.lang), made: Date.now(), reason, from_clip: Boolean(clip),
     };
     const next = this.state;
     next.pending = { ...next.pending, [id]: entry };
@@ -190,7 +238,7 @@ export class DailyVideos {
       new ButtonBuilder().setCustomId(`video:skip:${entry.id}`).setLabel(t("vidSkip", lang)).setStyle(ButtonStyle.Danger),
     );
     const sent = await this.client.messages.send(this.config.review, {
-      content: `**${t("vidToday", lang)}** · ${passageId([entry.surah, entry.from, entry.to])} · ${VIDEO_RECITERS[entry.reciter]} · ${entry.seconds.toFixed(0)} s\n\n${entry.caption}`,
+      content: `**${t(entry.from_clip ? "vidFromClip" : "vidToday", lang)}** · ${passageId([entry.surah, entry.from, entry.to])} · ${VIDEO_RECITERS[entry.reciter]} · ${entry.seconds.toFixed(0)} s\n\n${entry.caption}`,
       files: [{ name: `quran-${entry.surah}-${entry.from}.mp4`, data }],
       components: [row],
     });

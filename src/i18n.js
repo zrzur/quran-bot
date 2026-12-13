@@ -346,6 +346,9 @@ const M = {
     "你是本服务器的所有者，已经能看到所有语言的频道。成员通过这些按钮选择自己的语言。",
   ],
   homeDailyReviewRoom: ["daily-video-review", "مراجعة-الفيديو-اليومي", "pruefung-tagesvideo", "relecture-video-du-jour", "revision-video-diario", "проверка-видео-дня", "每日视频审核"],
+  homeStudioRoom: ["send-clips", "أرسل-مقاطع", "clips-senden", "envoyer-clips", "enviar-clips", "отправить-клипы", "发送片段"],
+  studioGot: ["Got it: {n} clip(s). Each comes back as a Quran video in {channel}, as long as the clip.", "وصلت: {n} مقطع. يرجع كل واحد فيديو قرآنياً في {channel}، بطول المقطع.", "Angekommen: {n} Clip(s). Jeder kommt als Koran-Video in {channel} zurück, so lang wie der Clip.", "Reçu : {n} clip(s). Chacun revient en vidéo du Coran dans {channel}, de la durée du clip.", "Recibido: {n} clip(s). Cada uno vuelve como vídeo del Corán en {channel}, tan largo como el clip.", "Получено: {n} клип(ов). Каждый вернётся видео Корана в {channel}, той же длины, что клип.", "已收到 {n} 个片段。每个都会在 {channel} 变成与片段等长的古兰经视频。"],
+  vidFromClip: ["From your clip", "من مقطعك", "Aus deinem Clip", "À partir de votre clip", "De tu clip", "Из вашего клипа", "来自你的片段"],
   homeSubReviewRoom: ["member-video-review", "مراجعة-فيديوهات-الأعضاء", "pruefung-mitglieder-videos", "relecture-videos-membres", "revision-videos-miembros", "проверка-видео-участников", "成员视频审核"],
   homeReviewerRole: ["Video reviewer", "مراجع الفيديو", "Video-Prüfer", "Relecteur vidéo", "Revisor de vídeos", "Проверяющий видео", "视频审核员"],
   homeWelcome: [

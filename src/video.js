@@ -5,7 +5,7 @@
 import { spawn } from "node:child_process";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { renderVideoShade, renderVideoText, SCREEN_SIZE, typeset, VIDEO_HEIGHT, VIDEO_WIDTH, videoScreens } from "./cards.js";
+import { NIGHT_LINES, NIGHT_SIZE, renderNightText, renderVideoShade, renderVideoText, SCREEN_SIZE, typeset, VIDEO_HEIGHT, VIDEO_WIDTH, videoScreens } from "./cards.js";
 import { surahName } from "./i18n.js";
 
 /** Recitations with one mp3 per ayah on cdn.islamic.network */
@@ -56,7 +56,8 @@ export function timeline(durations, leadIn = 0.6) {
  * The FFmpeg arguments: the background moving in, the fixed shade, the ayah texts in turn,
  * the recitation in sequence, nothing of the footage's sound.
  */
-export function ffmpegArgs({ background, still, clipSeconds = null, shade, texts, audios, times, total, out }) {
+export function ffmpegArgs({ background, still, clipSeconds = null, shade, texts, audios, times, total, out, style = "day" }) {
+  const night = style === "night";
   const args = ["-y", "-hide_banner", "-loglevel", "error"];
   // a clip shorter than the video plays again and again, each time blending into the next, so
   // there is no jump back to its start
@@ -97,8 +98,8 @@ export function ffmpegArgs({ background, still, clipSeconds = null, shade, texts
     source = "[clip]";
   }
   filters.push(
-    `${source}zoompan=z='1+${ZOOM}*on/${frames}':d=1:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=${VIDEO_WIDTH}x${VIDEO_HEIGHT}:fps=${FPS},unsharp=5:5:0.4,` +
-      `eq=saturation=0.92,format=yuv420p[bg]`,
+    `${source}zoompan=z='1+${night ? ZOOM / 2 : ZOOM}*on/${frames}':d=1:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=${VIDEO_WIDTH}x${VIDEO_HEIGHT}:fps=${FPS},unsharp=5:5:0.4,` +
+      `${night ? "eq=saturation=1.0:contrast=1.04" : "eq=saturation=0.92"},format=yuv420p[bg]`,
     `[bg][1:v]overlay=format=auto[v0]`,
   );
   let last = "v0";
@@ -139,7 +140,7 @@ export function ffmpegArgs({ background, still, clipSeconds = null, shade, texts
  * @returns { file, seconds, surah, from, to, caption }
  */
 export async function makeVideo({
-  quran, surah, from, to = from, reciter = "ar.alafasy", background, still = false, lang = "ar", brand = "zrzur.com",
+  quran, surah, from, to = from, reciter = "ar.alafasy", background, still = false, lang = "ar", brand = "zrzur.com", style = "day",
   work, out, maxSeconds = 58, ffmpeg = "ffmpeg", ffprobe = "ffprobe", fetchImpl = fetch, log = console,
 }) {
   if (!quran.valid(surah, from) || !quran.valid(surah, to) || to < from) throw new Error(`no such passage ${surah}:${from}-${to}`);
@@ -166,7 +167,7 @@ export async function makeVideo({
 
   // the layers
   const shade = join(work, "shade.png");
-  await writeFile(shade, renderVideoShade());
+  await writeFile(shade, renderVideoShade(style));
   // each ayah on one screen, a long one on a few in turn (at most three lines each), each screen
   // shown for its share of the recitation
   const texts = [];
@@ -176,14 +177,20 @@ export async function makeVideo({
     // "سورة الشرح · ٥"; another language only on request ("Ash-Sharh · 94:5")
     const ref = lang === "ar" ? `سورة ${surahName(surah, "ar")} · ${arabicDigits(a)}` : `${surahName(surah, lang).replace(/'/g, "’")} · ${surah}:${a}`;
     // the ayah ends in the mushaf's circle with its number
-    const screens = videoScreens(`${quran.text(surah, a).replace(/^۞\s*/, "")} ۝${arabicDigits(a)}`);
-    const tr = lang === "ar" || screens.length > 1 ? null : quran.translation(lang, surah, a);
+    // the night style: a few words at a time, one line, no circle (the brackets frame them)
+    const screens = style === "night"
+      ? videoScreens(quran.text(surah, a).replace(/^۞\s*/, ""), { size: NIGHT_SIZE, lines: NIGHT_LINES, width: 860 })
+      : videoScreens(`${quran.text(surah, a).replace(/^۞\s*/, "")} ۝${arabicDigits(a)}`);
+    // the meaning stays under each of the ayah's screens in the night style (it is small)
+    const tr = lang === "ar" || (screens.length > 1 && style !== "night") ? null : quran.translation(lang, surah, a);
     const weights = screens.map((s) => s.replace(/[ً-ٰٟۖ-ۭ\s]/g, "").length);
     const sum = weights.reduce((x, y) => x + y, 0);
     let at = times[k].start;
     for (const [n, main] of screens.entries()) {
       const file = join(work, `text-${a}-${n}.png`);
-      await writeFile(file, renderVideoText({ lang, main, sub: tr?.text ?? null, ref, brand, maxSize: SCREEN_SIZE }));
+      await writeFile(file, style === "night"
+        ? renderNightText({ lang, main, sub: tr?.text ?? null, brand })
+        : renderVideoText({ lang, main, sub: tr?.text ?? null, ref, brand, maxSize: SCREEN_SIZE }));
       const end = n === screens.length - 1 ? times[k].end : at + (times[k].end - times[k].start) * (weights[n] / sum);
       texts.push(file);
       shown.push({ start: at, end });
@@ -193,8 +200,8 @@ export async function makeVideo({
 
   const clipSeconds = still ? null : await duration(background, ffprobe).catch(() => null);
   log.info?.(`video ${surah}:${from}-${last}, ${total.toFixed(1)} s, ${reciter}`);
-  await run(ffmpeg, ffmpegArgs({ background, still, clipSeconds, shade, texts, audios, times: shown, total, out }));
-  return { file: out, seconds: total, surah, from, to: last, reciter, caption: caption(quran, surah, from, last, reciter, lang) };
+  await run(ffmpeg, ffmpegArgs({ background, still, clipSeconds, shade, texts, audios, times: shown, total, out, style }));
+  return { file: out, seconds: total, surah, from, to: last, reciter, style, caption: caption(quran, surah, from, last, reciter, lang) };
 }
 
 /** Cut a text at a word, not inside one */
