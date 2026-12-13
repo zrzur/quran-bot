@@ -135,28 +135,26 @@ function row(text, font, color, lead, { width = TEXT_WIDTH, cjk = false, max = 9
 const heightOf = (rows) => rows.reduce((h, r) => h + r.gap + r.lines.length * r.lead, 0);
 
 // ---- video layers (9:16) ------------------------------------------------------------------------
-// TikTok, Reels and Shorts put their buttons on the right and the caption at the bottom: the text
-// stays in the upper middle, inside the safe area.
+// The text sits in the middle of the frame (Maher, 2026-12-13), clear of the platforms' buttons on
+// the right and their caption at the bottom.
 export const VIDEO_WIDTH = 1080;
 export const VIDEO_HEIGHT = 1920;
-const SAFE_TOP = 260;
-const SAFE_BOTTOM = 1180;
+const SAFE_TOP = 300;
+const SAFE_BOTTOM = 1560;
+const MIDDLE = 930; // a little above the true middle: the caption covers the bottom
 
-/** The fixed layer: dark at the top behind the text, clear over the landscape, a little at the foot */
+/** The fixed layer: a light veil over the footage, deeper in a band behind the text */
 export function renderVideoShade() {
   const canvas = createCanvas(VIDEO_WIDTH, VIDEO_HEIGHT);
   const g = canvas.getContext("2d");
-  const shade = g.createLinearGradient(0, 0, 0, 1500);
-  shade.addColorStop(0, "rgba(6,14,12,0.62)");
-  shade.addColorStop(0.6, "rgba(6,14,12,0.45)");
-  shade.addColorStop(1, "rgba(6,14,12,0)");
-  g.fillStyle = shade;
-  g.fillRect(0, 0, VIDEO_WIDTH, 1500);
-  const low = g.createLinearGradient(0, VIDEO_HEIGHT - 500, 0, VIDEO_HEIGHT);
-  low.addColorStop(0, "rgba(6,14,12,0)");
-  low.addColorStop(1, "rgba(6,14,12,0.45)");
-  g.fillStyle = low;
-  g.fillRect(0, VIDEO_HEIGHT - 500, VIDEO_WIDTH, 500);
+  g.fillStyle = "rgba(6,14,12,0.22)";
+  g.fillRect(0, 0, VIDEO_WIDTH, VIDEO_HEIGHT);
+  const band = g.createLinearGradient(0, MIDDLE - 620, 0, MIDDLE + 620);
+  band.addColorStop(0, "rgba(6,14,12,0)");
+  band.addColorStop(0.5, "rgba(6,14,12,0.38)");
+  band.addColorStop(1, "rgba(6,14,12,0)");
+  g.fillStyle = band;
+  g.fillRect(0, MIDDLE - 620, VIDEO_WIDTH, 1240);
   return canvas.toBuffer("image/png");
 }
 
@@ -189,8 +187,8 @@ export function renderVideoText({ lang = "en", main, quran = true, sub = null, r
     g.fillText(top, VIDEO_WIDTH / 2, 170);
   }
   const h = heightOf(rows);
-  // centred in the safe area, a little above its middle
-  let y = Math.max(SAFE_TOP, SAFE_TOP + (SAFE_BOTTOM - SAFE_TOP - h) * 0.42);
+  // centred on the middle of the frame, inside the safe area
+  let y = Math.min(Math.max(SAFE_TOP, MIDDLE - h / 2), SAFE_BOTTOM - h);
   for (const r of rows) {
     y += r.gap;
     g.font = r.font;
