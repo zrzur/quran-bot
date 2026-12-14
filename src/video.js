@@ -154,7 +154,7 @@ export function ffmpegArgs({ background, still, clipSeconds = null, shade, texts
  * @returns { file, seconds, surah, from, to, caption }
  */
 export async function makeVideo({
-  quran, surah, from, to = from, reciter = "ar.alafasy", background, still = false, lang = "ar", brand = "zrzur.com", style = "day",
+  quran, surah, from, to = from, reciter = "ar.alafasy", background, still = false, lang = "ar", brand = "zrzur.com", style = "day", light = null,
   work, out, maxSeconds = 58, ffmpeg = "ffmpeg", ffprobe = "ffprobe", fetchImpl = fetch, log = console,
 }) {
   if (!quran.valid(surah, from) || !quran.valid(surah, to) || to < from) throw new Error(`no such passage ${surah}:${from}-${to}`);
@@ -187,7 +187,7 @@ export async function makeVideo({
 
   // the layers
   const shade = join(work, "shade.png");
-  await writeFile(shade, renderVideoShade(style, { brand, lang }));
+  await writeFile(shade, renderVideoShade(style, { brand, lang, dim: dimFor(light) }));
   // each ayah on one screen, a long one on a few in turn (at most three lines each), each screen
   // shown for its share of the recitation
   const texts = [];
@@ -241,6 +241,9 @@ export async function makeVideo({
 const short = (text, max) => (text.length <= max ? text : `${text.slice(0, text.lastIndexOf(" ", max - 1))}…`);
 
 const arabicDigits = (n) => String(n).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[d]);
+
+/** How much to dim a scene of this lightness under white words: none up to 0.3, at most 0.5 */
+export const dimFor = (light) => (light == null ? 0 : Math.max(0, Math.min(0.5, (light - 0.3) * 1.25)));
 
 /** Zrzur takes files up to 20 MB: a video is kept under 19 MB whatever its length */
 export const MAX_BYTES = 19_000_000;

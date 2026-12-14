@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { Quran } from "./quran.js";
 import { makeVideo } from "./video.js";
-import { Footage, NIGHT_THEMES } from "./footage.js";
+import { Footage, NIGHT_THEMES, SCENE_THEMES } from "./footage.js";
 import { fileURLToPath } from "node:url";
 
 const opts = {};
@@ -28,13 +28,15 @@ await quran.load();
 let background = opts.bg;
 let still = /\.(jpe?g|png|webp)$/i.test(background);
 let credit = null;
+let light = null;
 if (background === "auto") {
   // downloaded clips are kept (FOOTAGE_DIR, else the data folder)
   const dir = process.env.FOOTAGE_DIR ?? join(process.env.QURAN_DATA_DIR ?? "./data", "footage");
   const footage = new Footage({ dir, assets: fileURLToPath(new URL("../assets/", import.meta.url)), log });
   const pick = await footage.pick(typeof opts.theme === "string" ? { theme: opts.theme }
-    : opts.style === "night" ? { theme: NIGHT_THEMES[Math.floor(Math.random() * NIGHT_THEMES.length)] } : {});
+    : opts.style === "night" ? { theme: [...NIGHT_THEMES, ...SCENE_THEMES][Math.floor(Math.random() * (NIGHT_THEMES.length + SCENE_THEMES.length))] } : {});
   ({ file: background, still, credit } = pick);
+  light = pick.light ?? null;
   console.log(`background: ${pick.credit ?? pick.theme}`);
 }
 const result = await makeVideo({
@@ -45,6 +47,7 @@ const result = await makeVideo({
   reciter: opts.reciter ?? "ar.alafasy",
   background,
   still,
+  light,
   lang: opts.lang ?? "ar",
   style: opts.style === "night" ? "night" : "day",
   brand: opts.brand === "none" ? null : typeof opts.brand === "string" ? opts.brand : "zrzur.com",

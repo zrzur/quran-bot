@@ -172,3 +172,22 @@ test("a video's bitrate keeps it under Zrzur's 20 MB", async () => {
   for (const s of [10, 30, 60]) assert.ok(((videoKbps(s) + 192) * 1000 * s) / 8 < MAX_BYTES, `${s} s`);
   assert.equal(videoKbps(5), 8000);
 });
+
+test("sky and nature scenes: nature only, nothing built; light ones dimmed under the words", async () => {
+  const { fitsStyle, pickPixabay } = await import("../src/footage.js");
+  const { dimFor } = await import("../src/video.js");
+  assert.ok(fitsStyle("milky way, stars, night sky, mountains", "scene"));
+  assert.ok(fitsStyle("sunset, clouds, timelapse", "scene"));
+  assert.ok(!fitsStyle("city, skyline, sunset", "scene"));
+  assert.ok(!fitsStyle("ocean, boat, waves", "scene"));
+  assert.ok(!fitsStyle("woman, beach, sunset", "scene"));
+  assert.ok(!fitsStyle("earth, planet, space, stars", "scene"));
+  assert.ok(fitsStyle("rain, night, street lamp", true), "the night rain still fits");
+  assert.equal(dimFor(null), 0);
+  assert.equal(dimFor(0.25), 0);
+  assert.ok(dimFor(0.6) > 0.3 && dimFor(0.9) === 0.5);
+  // the best liked are taken
+  const file = { url: "u", width: 3840, height: 2160 };
+  const hits = Array.from({ length: 100 }, (_, i) => ({ id: i, duration: 20, tags: "clouds, sunset", likes: i, videos: { large: file } }));
+  for (let k = 0; k < 20; k++) assert.ok(pickPixabay(hits, { night: "scene" }).likes >= 40);
+});
