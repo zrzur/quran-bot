@@ -226,8 +226,8 @@
     },
     {
       "path": "src/cards.js",
-      "sha256": "5881936cc614c2920626bc4efb645950abb8c8a94e287db582f22dbac4d1dded",
-      "bytes": 22616,
+      "sha256": "1c7b09a4fe03d4de91c6a833deafcacab3fbbeeee9663e08dedd52da4d2882cf",
+      "bytes": 23079,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -238,8 +238,8 @@
     },
     {
       "path": "src/daily.js",
-      "sha256": "292c0ca12dcc0d443e5c6728bd76b577e265ed0bd761ac5d3a6641bd838e40ae",
-      "bytes": 20488,
+      "sha256": "2feecbbfb47c91d19d10be0cb6025f0b0c9b6d76022aa9543844bd8efda0d6f5",
+      "bytes": 20713,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -370,8 +370,8 @@
     },
     {
       "path": "src/video.js",
-      "sha256": "ea230e3dbfb105757b4c3ba3c81412d0e65c2cfca17f12dfe454630971e6c8df",
-      "bytes": 14057,
+      "sha256": "4879218fe56024b40fb28c121d631d6da2b39ebe508d173d3afea5e2f338ccdd",
+      "bytes": 15140,
       "category": "product-source-or-build-manifest"
     },
     {
@@ -388,8 +388,8 @@
     },
     {
       "path": "test/daily.test.js",
-      "sha256": "60522450970cfc107f6f2f30e4819871fb57abc47bf34c4d6eede9e2313ad927",
-      "bytes": 7865,
+      "sha256": "0fc6a800707a2a9ba9541ff079e05d1790740e97cb90faf1c6bae7f08c44507c",
+      "bytes": 8135,
       "category": "synthetic-test-source-or-fixture"
     },
     {
