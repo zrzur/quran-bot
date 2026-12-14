@@ -264,7 +264,7 @@ export class DailyVideos {
       this.save(after);
     }
     // a clip's video is as long as the clip (at least 12 s): its ayahs end with it
-    const maxSeconds = clip ? Math.max(12, Math.round(clip.seconds) + 2) : 90;
+    const maxSeconds = clip ? Math.max(12, Math.round(clip.seconds) + 2) : 60;
     const id = `${Date.now().toString(36)}`;
     const out = join(this.work, `quran-${id}.mp4`);
     const make = (who) => makeVideo({

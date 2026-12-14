@@ -135,7 +135,7 @@ export function ffmpegArgs({ background, still, clipSeconds = null, shade, texts
   args.push(
     "-filter_complex", filters.join(";"),
     "-map", "[vout]", "-map", "[aout]",
-    "-c:v", "libx264", "-preset", "medium", "-crf", "17", "-maxrate", "8M", "-bufsize", "16M", "-profile:v", "high", "-level", "4.2",
+    "-c:v", "libx264", "-preset", "medium", "-crf", "17", "-maxrate", `${videoKbps(total)}k`, "-bufsize", `${videoKbps(total)}k`, "-profile:v", "high", "-level", "4.2",
     "-pix_fmt", "yuv420p", "-r", String(FPS), "-g", String(FPS * 2), "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
     "-c:a", "aac", "-b:a", "192k", "-ac", "2",
     "-movflags", "+faststart", "-t", total.toFixed(2), out,
@@ -241,6 +241,10 @@ export async function makeVideo({
 const short = (text, max) => (text.length <= max ? text : `${text.slice(0, text.lastIndexOf(" ", max - 1))}…`);
 
 const arabicDigits = (n) => String(n).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[d]);
+
+/** Zrzur takes files up to 20 MB: a video is kept under 19 MB whatever its length */
+export const MAX_BYTES = 19_000_000;
+export const videoKbps = (seconds) => Math.max(1200, Math.min(8000, Math.floor(((MAX_BYTES * 8) / Math.max(1, seconds) / 1000 - 192) * 0.9)));
 
 /**
  * The same post for each platform, ready to copy (Maher, 2026-12-14: one set a day for TikTok,
