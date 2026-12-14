@@ -244,10 +244,15 @@ const SAFE_BOTTOM = 1560;
 const MIDDLE = 930; // a little above the true middle: the caption covers the bottom
 
 /** The fixed layer: a light veil over the footage, deeper in a band behind the text */
-export function renderVideoShade(style = "day", { brand = null, lang = "ar" } = {}) {
+export function renderVideoShade(style = "day", { brand = null, lang = "ar", dim = 0 } = {}) {
   const canvas = createCanvas(VIDEO_WIDTH, VIDEO_HEIGHT);
   const g = canvas.getContext("2d");
   if (style === "night") {
+    // a light scene (a sunset, white clouds) dimmed evenly so the white words hold, colours kept
+    if (dim > 0) {
+      g.fillStyle = `rgba(0,0,0,${dim.toFixed(3)})`;
+      g.fillRect(0, 0, VIDEO_WIDTH, VIDEO_HEIGHT);
+    }
     // night footage is dark already: only a touch, deeper at the edges
     const edge = g.createRadialGradient(VIDEO_WIDTH / 2, MIDDLE, 300, VIDEO_WIDTH / 2, MIDDLE, 1250);
     edge.addColorStop(0, "rgba(0,0,0,0.04)");

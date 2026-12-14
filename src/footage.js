@@ -30,15 +30,39 @@ export const NIGHT_THEMES = [
   "rain at night", "snow falling at night", "rain street lamp", "snowfall street light", "rain on leaves night",
   "heavy rain night", "rain drops night", "snow night",
 ];
+/**
+ * Sky and nature scenes for the night style too (Maher, 2026-12-14: the rain and snow alone ran
+ * out in a day and came back again): stars, the moon, storms, the sea, mist, sunsets, waterfalls.
+ * About a thousand sharp clips without people instead of sixty; a light one is dimmed under the
+ * words (see lightOf).
+ */
+export const SCENE_THEMES = [
+  "milky way timelapse", "starry sky timelapse", "moon clouds night", "full moon night", "night clouds timelapse",
+  "lightning storm night", "ocean waves night", "moonlight sea", "foggy forest", "misty mountains dawn",
+  "sunset clouds timelapse", "sunrise mountains", "desert night stars", "dark clouds storm", "waterfall forest",
+  "calm lake dawn", "golden hour clouds",
+];
+// a scene is nature: nothing built, no vehicle, nothing drawn or computer-made
+const MADE = /\b(city|cityscape|skyscrapers?|tower|buildings?|architecture|street|road|cars?|traffic|boats?|ships?|yacht|plane|airplane|aircraft|3d|render|cgi|abstract|loop|particles?|planets?|earth|spaceship|space station|digital|animation|illustration|background graphic)\b/i;
+const NATURE = /\b(stars?|starry|milky ?way|galaxy|moon|moonlight|night sky|clouds?|cloudy|lightning|thunder|storm|ocean|sea|waves?|lake|fog|foggy|mist|misty|mountains?|forest|trees?|desert|dunes?|sunset|sunrise|dawn|dusk|twilight|golden hour|waterfall|river|rain|snow)\b/i;
+const sceneKind = (theme) => (NIGHT_THEMES.includes(theme) ? "night" : SCENE_THEMES.includes(theme) ? "scene" : "day");
 // people and animals: never, in any style; at night also nothing busy or made-up
 const LIVING = /\b(person|people|man|men|woman|women|girls?|boys?|child|children|kids?|couples?|hikers?|tourists?|walking|selfie|crowd|face|hands?|human|smoking|model|fashion|portrait|lifestyle|umbrella|driving|drives?|traffic|highway|retro|neon|fireworks?|festival|celebration|christmas|animation|illustration|cartoon|covid|virus|telephone|smartphone|screen|sport|basketball|eating|dogs?|cats?|horses?|cows?|birds?|animals?|insects?|deer)\b/i;
 // a night clip shows rain or snow falling, and it is night, or a lamp's light
 const WEATHER = /\b(rain|raining|rainy|raindrops?|rainfall|downpour|drizzle|snow|snowing|snowfall|snowflakes?|falling[- ]snow|snowstorm)\b/i;
 const DARK = /\b(night|dark|darkness|evening|dusk|twilight|street ?lights?|street ?lamps?|streetlamp|lamp|lantern|moody|backlit|glow|moonlight)\b/i;
-/** Whether a clip's words fit: the night style asks for falling rain or snow in the dark */
-export function fitsStyle(text, night = false) {
-  return night ? !LIVING.test(text) && WEATHER.test(text) && DARK.test(text) : !PEOPLE.test(text);
+/**
+ * Whether a clip's words fit: "night" asks for falling rain or snow in the dark, "scene" for sky
+ * or nature with nothing built; true stands for "night"
+ */
+export function fitsStyle(text, kind = false) {
+  if (kind === true || kind === "night") return !LIVING.test(text) && WEATHER.test(text) && DARK.test(text);
+  if (kind === "scene") return !LIVING.test(text) && !MADE.test(text) && NATURE.test(text);
+  return !PEOPLE.test(text);
 }
+
+/** Of the fitting clips, a random one among the best liked (Pixabay sends them most popular first) */
+const LIKED = 60;
 // people, anything man-made (a pool, a fountain, a city, a road) and animals
 const PEOPLE = new RegExp(`\\b(${[
   "person", "people", "man", "men", "woman", "women", "girl", "boy", "child", "kids?", "couple", "hikers?", "tourists?", "walking", "selfie", "crowd", "face",
@@ -74,7 +98,7 @@ export function pickPixabay(hits, { minSeconds = 10, avoid = new Set(), night = 
   const fits = hits.filter((h) => h.duration >= minSeconds && !avoid.has(`pixabay-${h.id}`) && fitsStyle(h.tags ?? "", night) && pixabayFile(h));
   // sharp ones first: those that fill the frame without being blown up
   const sharp = fits.filter((h) => cropWidth(pixabayFile(h)) >= 1080);
-  const pool = sharp.length ? sharp : fits;
+  const pool = (sharp.length ? sharp : fits).sort((a, b) => (b.likes ?? 0) - (a.likes ?? 0)).slice(0, LIKED);
   return pool[Math.floor(Math.random() * pool.length)] ?? null;
 }
 
@@ -110,16 +134,17 @@ export class Footage {
    * @param minSeconds  the clip loops if it is shorter than the video; shorter than this looks cut
    */
   async pick({ theme = THEMES[Math.floor(Math.random() * THEMES.length)], minSeconds = 10 } = {}) {
-    const night = NIGHT_THEMES.includes(theme);
+    const kind = sceneKind(theme);
+    const night = kind === "night";
     // the sources in a random order, so the videos do not all look alike
     const sources = [
-      this.coverrKey && (() => this.#coverr(theme, minSeconds, night)),
-      this.apiKey && (() => this.#pexels(theme, minSeconds, night)),
-      this.pixabayKey && (() => this.#pixabay(theme, minSeconds, night)),
+      this.coverrKey && (() => this.#coverr(theme, minSeconds, kind)),
+      this.apiKey && (() => this.#pexels(theme, minSeconds, kind)),
+      this.pixabayKey && (() => this.#pixabay(theme, minSeconds, kind)),
     ].filter(Boolean).sort(() => Math.random() - 0.5);
     // a night clip must look like night: white words need a dark picture (its words can say
     // "rain, dark" over a grey day sky); a bright one is set aside and the next one tried
-    for (let round = 0; round < (night ? 6 : 1); round++) {
+    for (let round = 0; round < (kind === "day" ? 1 : 6); round++) {
       for (const source of sources) {
         try {
           const clip = await source();
@@ -128,6 +153,8 @@ export class Footage {
             this.log.info?.(`footage: ${clip.key} too bright for the night style`);
             continue;
           }
+          // a scene may be light (a sunset, white clouds): how light, so the words get a dimmer
+          if (kind === "scene") clip.light = await this.lightOf(clip.file).catch(() => null);
           return clip;
         } catch (error) {
           this.log.warn?.(`footage: ${error.message}`);
@@ -136,6 +163,12 @@ export class Footage {
     }
     const name = PHOTOS[Math.floor(Math.random() * PHOTOS.length)];
     return { file: join(this.assets, "photos", `${name}.jpg`), still: true, credit: null, theme: name };
+  }
+
+  /** A clip's mean lightness, 0 black to 1 white, or null */
+  async lightOf(file) {
+    const scene = await sceneOf(file, { ffmpeg: this.ffmpeg, ffprobe: this.ffprobe });
+    return scene ? (scene.top.light + scene.bottom.light) / 2 : null;
   }
 
   /** Whether a clip is dark enough for white words (its frames' mean lightness) */
@@ -153,6 +186,7 @@ export class Footage {
   }
 
   async #coverr(theme, minSeconds, night) {
+    if (night === "scene") return null; // its tags are too thin to tell a built thing from nature
     const search = async (vertical) => {
       const filter = vertical ? "is_vertical:true,-is_ai_generated:true" : "-is_ai_generated:true";
       const url = `https://api.coverr.co/videos?query=${encodeURIComponent(theme)}&urls=true&page_size=50&filter=${encodeURIComponent(filter)}`;
@@ -172,7 +206,7 @@ export class Footage {
   }
 
   async #pixabay(theme, minSeconds, night) {
-    const url = `https://pixabay.com/api/videos/?key=${encodeURIComponent(this.pixabayKey)}&q=${encodeURIComponent(theme)}&video_type=film&safesearch=true&per_page=50`;
+    const url = `https://pixabay.com/api/videos/?key=${encodeURIComponent(this.pixabayKey)}&q=${encodeURIComponent(theme)}&video_type=film&safesearch=true&per_page=200`;
     const res = await this.fetch(url);
     if (!res.ok) throw new Error(`Pixabay search: HTTP ${res.status}`);
     const hit = pickPixabay((await res.json()).hits ?? [], { minSeconds, avoid: this.used, night });
@@ -185,6 +219,7 @@ export class Footage {
   }
 
   async #pexels(theme, minSeconds, night) {
+    if (night === "scene") return null;
     const url = `https://api.pexels.com/videos/search?query=${encodeURIComponent(theme)}&orientation=portrait&size=medium&per_page=40`;
     const res = await this.fetch(url, { headers: { Authorization: this.apiKey } });
     if (!res.ok) throw new Error(`Pexels search: HTTP ${res.status}`);

@@ -9,7 +9,7 @@ import { readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle } from "@zrzur/sdk/bot";
 import { caption as videoCaption, makeVideo, platformCaptions, VIDEO_RECITERS } from "./video.js";
-import { NIGHT_THEMES, THEMES } from "./footage.js";
+import { NIGHT_THEMES, SCENE_THEMES, THEMES } from "./footage.js";
 import { PASSAGES, passageId, seasonal } from "./passages.js";
 import { publishEverywhere } from "./social.js";
 import { surahName, t } from "./i18n.js";
@@ -251,7 +251,7 @@ export class DailyVideos {
     const style = this.config.style ?? "night";
     this.save(state);
 
-    const themes = style === "night" ? NIGHT_THEMES : THEMES;
+    const themes = style === "night" ? [...NIGHT_THEMES, ...SCENE_THEMES] : THEMES;
     const theme = themes[Math.floor(Math.random() * themes.length)];
     // clips a reviewer turned down are never taken again, nor the last ones used
     for (const key of [...(state.rejected ?? []), ...(state.clips ?? [])]) this.footage.used?.add(key);
@@ -260,7 +260,7 @@ export class DailyVideos {
       : await this.footage.pick({ theme, minSeconds: 8 });
     if (bg.key) {
       const after = this.state;
-      after.clips = [...(after.clips ?? []), bg.key].slice(-300);
+      after.clips = [...(after.clips ?? []), bg.key].slice(-700);
       this.save(after);
     }
     // a clip's video is as long as the clip (at least 12 s): its ayahs end with it
@@ -268,7 +268,7 @@ export class DailyVideos {
     const id = `${Date.now().toString(36)}`;
     const out = join(this.work, `quran-${id}.mp4`);
     const make = (who) => makeVideo({
-      quran: this.quran, surah, from, to, reciter: who, background: bg.file, still: bg.still, lang: this.config.lang, style: bg.still ? "day" : style,
+      quran: this.quran, surah, from, to, reciter: who, background: bg.file, still: bg.still, lang: this.config.lang, style: bg.still ? "day" : style, light: bg.light ?? null,
       brand: this.config.brand, work: join(this.work, `parts-${id}`), out, maxSeconds,
       ffmpeg: this.ffmpeg, ffprobe: this.ffprobe, log: this.log,
     });
