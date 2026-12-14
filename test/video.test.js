@@ -191,3 +191,12 @@ test("sky and nature scenes: nature only, nothing built; light ones dimmed under
   const hits = Array.from({ length: 100 }, (_, i) => ({ id: i, duration: 20, tags: "clouds, sunset", likes: i, videos: { large: file } }));
   for (let k = 0; k < 20; k++) assert.ok(pickPixabay(hits, { night: "scene" }).likes >= 40);
 });
+
+test("Makkah and Madinah: the real places only, no close faces", async () => {
+  const { fitsStyle } = await import("../src/footage.js");
+  assert.ok(fitsStyle("Mecca, Saudi Arabia, Masjid al-Haram, Kaaba, pilgrim, crowd, aerial view", "holy"));
+  assert.ok(fitsStyle("Medina, Prophet's Mosque, green dome, minaret", "holy"));
+  assert.ok(!fitsStyle("Essaouira, Morocco, medina, alley", "holy"));
+  assert.ok(!fitsStyle("Dubai, skyline, tower, sunset", "holy"));
+  assert.ok(!fitsStyle("Mecca, woman, prayer, close-up", "holy"));
+});
