@@ -8,7 +8,7 @@
 import { readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle } from "@zrzur/sdk/bot";
-import { caption as videoCaption, makeVideo, VIDEO_RECITERS } from "./video.js";
+import { caption as videoCaption, makeVideo, platformCaptions, VIDEO_RECITERS } from "./video.js";
 import { NIGHT_THEMES, THEMES } from "./footage.js";
 import { PASSAGES, passageId, seasonal } from "./passages.js";
 import { publishEverywhere } from "./social.js";
@@ -35,9 +35,30 @@ export function videoConfig(env = process.env) {
     reciters: reciters.length ? reciters : Object.keys(VIDEO_RECITERS),
     brand: env.VIDEO_BRAND === "none" ? null : (env.VIDEO_BRAND ?? "zrzur.com"),
     style: env.VIDEO_STYLE === "day" ? "day" : "night",
+    // the day's set to post (Maher, 2026-12-14): made at VIDEO_SET_TIME, one video for each
+    // posting time, sent together with captions for TikTok, Instagram and Facebook
+    setTime: /^([01]\d|2[0-3]):[0-5]\d$/.test(env.VIDEO_SET_TIME ?? "05:00") ? (env.VIDEO_SET_TIME ?? "05:00") : null,
+    postTimes: list(env.VIDEO_POST_TIMES ?? "07:00,13:00,21:00").filter((x) => /^([01]\d|2[0-3]):[0-5]\d$/.test(x)),
     // a video every so many minutes, day and night (0: only at the times above)
     every: Math.max(0, Number(env.VIDEO_EVERY_MINUTES ?? 0) || 0),
   };
+}
+
+/** "07:30" → 450 */
+export const minutesOf = (time) => {
+  const [h, m] = time.split(":").map(Number);
+  return h * 60 + m;
+};
+
+/** A set video's message: its place and time, then a caption per platform to copy */
+export function setMessage(entry, lang, captions) {
+  const block = (name, text) => `**${name}**\n\`\`\`\n${text}\n\`\`\``;
+  return [
+    `**${t("vidSetItem", lang, { n: entry.slot.n, of: entry.slot.of, time: entry.slot.time })}** · ${passageId([entry.surah, entry.from, entry.to])} · ${VIDEO_RECITERS[entry.reciter]} · ${entry.seconds.toFixed(0)} s`,
+    block("TikTok", captions.tiktok),
+    block("Instagram", captions.instagram),
+    block("Facebook", captions.facebook),
+  ].join("\n\n");
 }
 
 /** The day and the minute of the day in a time zone */
@@ -115,7 +136,18 @@ export class DailyVideos {
   async tick() {
     if (this.busy) return;
     const state = this.state;
-    const slot = dueSlot(this.config.times, localNow(this.config.tz, this.now()), state.done);
+    const local = localNow(this.config.tz, this.now());
+    if (this.config.setTime && this.config.postTimes.length && state.setDay !== local.day && local.minutes >= minutesOf(this.config.setTime)) {
+      // the day counts once the set is made: a restart halfway makes it again, and a set that
+      // finds a video still rendering waits for the next minute
+      if ((await this.makeSet()) !== null) {
+        const after = this.state;
+        after.setDay = local.day;
+        this.save(after);
+      }
+      return;
+    }
+    const slot = dueSlot(this.config.times, local, state.done);
     // between the times: one every `every` minutes, counted from the last one made
     const due = !slot && this.config.every > 0 && this.now().getTime() - (state.last ?? 0) >= this.config.every * 60_000;
     if (!slot && !due) return this.#expire(state);
@@ -129,6 +161,35 @@ export class DailyVideos {
     state.done = [...state.done, slot].slice(-30);
     this.save(state);
     await this.run(slot);
+  }
+
+  /** The day's set: a video for each posting time, announced, then each with its captions */
+  async makeSet() {
+    if (this.busy || !this.config.review) return null;
+    this.busy = true;
+    const lang = this.uiLang();
+    const times = this.config.postTimes;
+    const made = [];
+    try {
+      await this.client.messages.send(this.config.review, { content: `## ${t("vidSetHeader", lang, { n: times.length, times: times.join(" · ") })}` });
+      for (const [k, time] of times.entries()) {
+        try {
+          const entry = await this.#make(`set ${k + 1}`);
+          entry.slot = { n: k + 1, of: times.length, time };
+          const state = this.state;
+          if (state.pending[entry.id]) state.pending[entry.id].slot = entry.slot;
+          this.save(state);
+          await this.#ask(entry);
+          made.push(entry);
+        } catch (error) {
+          this.log.error?.(`daily set ${k + 1}: ${error.message}`);
+        }
+      }
+    } finally {
+      this.busy = false;
+      if (this.clips?.length) setTimeout(() => void this.#drainClips(), 0);
+    }
+    return made;
   }
 
   /**
@@ -203,7 +264,7 @@ export class DailyVideos {
       this.save(after);
     }
     // a clip's video is as long as the clip (at least 12 s): its ayahs end with it
-    const maxSeconds = clip ? Math.max(12, Math.round(clip.seconds) + 2) : 90;
+    const maxSeconds = clip ? Math.max(12, Math.round(clip.seconds) + 2) : 60;
     const id = `${Date.now().toString(36)}`;
     const out = join(this.work, `quran-${id}.mp4`);
     const make = (who) => makeVideo({
@@ -244,7 +305,8 @@ export class DailyVideos {
       new ButtonBuilder().setCustomId(`video:skip:${entry.id}`).setLabel(t("vidSkip", lang)).setStyle(ButtonStyle.Danger),
     );
     const sent = await this.client.messages.send(this.config.review, {
-      content: `**${t(entry.from_clip ? "vidFromClip" : "vidToday", lang)}** · ${passageId([entry.surah, entry.from, entry.to])} · ${VIDEO_RECITERS[entry.reciter]} · ${entry.seconds.toFixed(0)} s\n\n${entry.caption}`,
+      content: entry.slot ? setMessage(entry, lang, platformCaptions(this.quran, entry.surah, entry.from, entry.to, entry.reciter, this.config.lang))
+        : `**${t(entry.from_clip ? "vidFromClip" : "vidToday", lang)}** · ${passageId([entry.surah, entry.from, entry.to])} · ${VIDEO_RECITERS[entry.reciter]} · ${entry.seconds.toFixed(0)} s\n\n${entry.caption}`,
       files: [{ name: `quran-${entry.surah}-${entry.from}.mp4`, data }],
       components: [row],
     });

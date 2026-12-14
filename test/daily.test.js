@@ -84,7 +84,7 @@ test("a video every so many minutes, and the owner's clips made as long as they 
   assert.equal(c.style, "night");
   assert.equal(videoConfig({ VIDEO_TIMES: "" , VIDEO_EVERY_MINUTES: "x" }).every, 0);
   let now = new Date("2026-12-14T03:00:00Z");
-  const daily = new DailyVideos({ client: {}, store: new Store(":memory:"), quran: {}, footage: {}, platforms: [], work: ".", config: videoConfig({ VIDEO_TIMES: "", VIDEO_EVERY_MINUTES: "60", VIDEO_REVIEW_CHANNEL: "R" }), now: () => now, log: {} });
+  const daily = new DailyVideos({ client: {}, store: new Store(":memory:"), quran: {}, footage: {}, platforms: [], work: ".", config: videoConfig({ VIDEO_TIMES: "", VIDEO_EVERY_MINUTES: "60", VIDEO_REVIEW_CHANNEL: "R", VIDEO_SET_TIME: "off" }), now: () => now, log: {} });
   assert.equal(daily.enabled, true, "on with only a pace");
   const runs = [];
   daily.run = async (reason, clip) => { runs.push([reason, clip?.seconds ?? null]); return null; };
@@ -108,4 +108,36 @@ test("ayahs of the season: the Hijri month's and winter's", async () => {
   assert.ok(list.includes("30:48"), "rain in December");
   assert.ok(!seasonal(new Date("2027-06-14T12:00:00Z")).map(passageId).includes("30:48"), "no winter in June");
   for (const p of [...Object.values(MONTHLY).flat(), ...WINTER]) assert.ok(p[1] <= p[2] && p[0] >= 1 && p[0] <= 114);
+});
+
+test("the day's set: made once a day at its time, one video per posting time, captions per platform", async () => {
+  const { setMessage } = await import("../src/daily.js");
+  const c = videoConfig({});
+  assert.equal(c.setTime, "05:00");
+  assert.deepEqual(c.postTimes, ["07:00", "13:00", "21:00"]);
+  assert.equal(videoConfig({ VIDEO_SET_TIME: "off" }).setTime, null);
+  let now = new Date("2026-12-14T01:00:00Z"); // 04:00 in Riyadh
+  const daily = new DailyVideos({ client: {}, store: new Store(":memory:"), quran: {}, footage: {}, platforms: [], work: ".", config: videoConfig({ VIDEO_TIMES: "", VIDEO_REVIEW_CHANNEL: "R" }), now: () => now, log: {} });
+  let sets = 0;
+  daily.makeSet = async () => { sets += 1; return []; };
+  daily.run = async () => null;
+  await daily.tick();
+  assert.equal(sets, 0, "not before 05:00");
+  now = new Date("2026-12-14T02:10:00Z");
+  await daily.tick();
+  await daily.tick();
+  assert.equal(sets, 1, "once a day");
+  now = new Date("2026-12-15T02:10:00Z");
+  await daily.tick();
+  assert.equal(sets, 2, "and again the next day");
+  daily.makeSet = async () => null; // busy with another video
+  now = new Date("2026-12-16T02:10:00Z");
+  await daily.tick();
+  daily.makeSet = async () => { sets += 1; return []; };
+  await daily.tick();
+  assert.equal(sets, 3, "a busy minute does not skip the day");
+  const text = setMessage({ slot: { n: 2, of: 3, time: "13:00" }, surah: 94, from: 5, to: 6, reciter: "ar.alafasy", seconds: 14.2 }, "ar",
+    { tiktok: "T", instagram: "I", facebook: "F" });
+  assert.match(text, /2 من 3 · انشره الساعة 13:00/);
+  for (const name of ["TikTok", "Instagram", "Facebook"]) assert.ok(text.includes(`**${name}**`));
 });

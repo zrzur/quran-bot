@@ -244,7 +244,7 @@ const SAFE_BOTTOM = 1560;
 const MIDDLE = 930; // a little above the true middle: the caption covers the bottom
 
 /** The fixed layer: a light veil over the footage, deeper in a band behind the text */
-export function renderVideoShade(style = "day") {
+export function renderVideoShade(style = "day", { brand = null, lang = "ar" } = {}) {
   const canvas = createCanvas(VIDEO_WIDTH, VIDEO_HEIGHT);
   const g = canvas.getContext("2d");
   if (style === "night") {
@@ -254,6 +254,18 @@ export function renderVideoShade(style = "day") {
     edge.addColorStop(1, "rgba(0,0,0,0.34)");
     g.fillStyle = edge;
     g.fillRect(0, 0, VIDEO_WIDTH, VIDEO_HEIGHT);
+    // the name, faint, far below the words: the same all through, so it lives in this layer
+    if (brand) {
+      g.font = uiFont(lang === "zh-Hans" ? "en" : lang, 24);
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.direction = "ltr";
+      g.letterSpacing = "4px";
+      g.fillStyle = "rgba(255,255,255,0.42)";
+      g.shadowColor = "rgba(0,0,0,0.6)";
+      g.shadowBlur = 8;
+      g.fillText(brand, VIDEO_WIDTH / 2, SAFE_BOTTOM - 40);
+    }
     return canvas.toBuffer("image/png");
   }
   g.fillStyle = "rgba(6,14,12,0.22)";
@@ -339,23 +351,28 @@ export function renderVideoText({ lang = "ar", main, quran = true, sub = null, r
 /** The ayah's size in the night style, and its screens: one line each, a few words at a time */
 export const NIGHT_SIZE = 60;
 export const NIGHT_LINES = 1;
+/**
+ * The night text is drawn on this band of the frame only and laid there: a full transparent
+ * frame for each of the many short screens made the video several times slower to render.
+ */
+export const NIGHT_BAND = { top: 640, height: 760 };
 
 /**
  * The night style (Maher, 2026-12-13, after two Instagram clips): a few words of the ayah at a
  * time, small, in white between ﴿ ﴾, the meaning small under it, no band behind them; only a soft
  * shadow keeps them clear of the rain and the lights. The name is faint, far below.
  */
-export function renderNightText({ lang = "ar", main, sub = null, brand = null }) {
+export function renderNightText({ lang = "ar", main, sub = null }) {
   const cjk = lang === "zh-Hans";
   const ayah = row(`﴿${String(main).trim()}﴾`, `${NIGHT_SIZE}px "Scheherazade New"`, "#FFFFFF", Math.round(NIGHT_SIZE * 1.9), { width: 900 });
   const meaning = row(typeset(sub ?? ""), serifFont(lang, 30), "rgba(255,255,255,0.88)", 44, { width: 820, cjk, gap: 8 });
   // a meaning is never cut short: one longer than four small lines is left out
   const rows = [ayah, meaning && meaning.lines.length <= 4 ? meaning : null].filter(Boolean);
-  const canvas = createCanvas(VIDEO_WIDTH, VIDEO_HEIGHT);
+  const canvas = createCanvas(VIDEO_WIDTH, NIGHT_BAND.height);
   const g = canvas.getContext("2d");
   g.textAlign = "center";
   g.textBaseline = "middle";
-  let y = MIDDLE + 80 - heightOf(rows) / 2;
+  let y = MIDDLE + 80 - heightOf(rows) / 2 - NIGHT_BAND.top;
   for (const r of rows) {
     y += r.gap;
     g.font = r.font;
@@ -371,15 +388,6 @@ export function renderNightText({ lang = "ar", main, sub = null, brand = null })
       g.fillText(line, VIDEO_WIDTH / 2, y + r.lead / 2);
       y += r.lead;
     }
-  }
-  if (brand) {
-    g.font = uiFont(lang === "zh-Hans" ? "en" : lang, 24);
-    g.direction = "ltr";
-    g.letterSpacing = "4px";
-    g.fillStyle = "rgba(255,255,255,0.42)";
-    g.shadowColor = "rgba(0,0,0,0.6)";
-    g.shadowBlur = 8;
-    g.fillText(brand, VIDEO_WIDTH / 2, SAFE_BOTTOM - 40);
   }
   return canvas.toBuffer("image/png");
 }

@@ -166,3 +166,9 @@ test("night footage: a lamp or a car may be in it, people and animals never", as
   assert.equal(pickCoverr([lamp]), null); // the day style keeps out anything man-made
   assert.ok(NIGHT_THEMES.length >= 6);
 });
+
+test("a video's bitrate keeps it under Zrzur's 20 MB", async () => {
+  const { videoKbps, MAX_BYTES } = await import("../src/video.js");
+  for (const s of [10, 30, 60]) assert.ok(((videoKbps(s) + 192) * 1000 * s) / 8 < MAX_BYTES, `${s} s`);
+  assert.equal(videoKbps(5), 8000);
+});
