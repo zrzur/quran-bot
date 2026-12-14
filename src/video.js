@@ -5,7 +5,7 @@
 import { spawn } from "node:child_process";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { NIGHT_LINES, NIGHT_SIZE, renderNightText, renderVideoShade, renderVideoText, SCREEN_SIZE, typeset, VIDEO_HEIGHT, VIDEO_WIDTH, videoScreens } from "./cards.js";
+import { NIGHT_BAND, NIGHT_LINES, NIGHT_SIZE, renderNightText, renderVideoShade, renderVideoText, SCREEN_SIZE, typeset, VIDEO_HEIGHT, VIDEO_WIDTH, videoScreens } from "./cards.js";
 import { surahName } from "./i18n.js";
 
 /** Recitations with one mp3 per ayah on cdn.islamic.network */
@@ -91,7 +91,10 @@ export function ffmpegArgs({ background, still, clipSeconds = null, shade, texts
 
   const frames = Math.round(total * FPS);
   // cover the frame at twice the size, then push in slowly: zooming a large picture keeps it smooth
-  const cover = `scale=${VIDEO_WIDTH * 2}:${VIDEO_HEIGHT * 2}:force_original_aspect_ratio=increase:flags=lanczos,crop=${VIDEO_WIDTH * 2}:${VIDEO_HEIGHT * 2},setsar=1,fps=${FPS},format=yuv420p`;
+  // the night style has no push-in (the footage moves by itself, as in the reference clips), so
+  // the frame's own size is enough; the push-in (zoompan, one core) needs twice the frame
+  const [cw, ch] = night ? [VIDEO_WIDTH, VIDEO_HEIGHT] : [VIDEO_WIDTH * 2, VIDEO_HEIGHT * 2];
+  const cover = `scale=${cw}:${ch}:force_original_aspect_ratio=increase:flags=lanczos,crop=${cw}:${ch},setsar=1,fps=${FPS},format=yuv420p`;
   const filters = [];
   let source = "[0:v]";
   if (copies > 1) {
@@ -109,7 +112,7 @@ export function ffmpegArgs({ background, still, clipSeconds = null, shade, texts
     source = "[clip]";
   }
   filters.push(
-    `${source}zoompan=z='1+${night ? ZOOM / 2 : ZOOM}*on/${frames}':d=1:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=${VIDEO_WIDTH}x${VIDEO_HEIGHT}:fps=${FPS},` +
+    `${source}${night ? "" : `zoompan=z='1+${ZOOM}*on/${frames}':d=1:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=${VIDEO_WIDTH}x${VIDEO_HEIGHT}:fps=${FPS},`}` +
       `${night ? NIGHT_GRADE : "unsharp=5:5:0.4,eq=saturation=0.92"},format=yuv420p[bg]`,
     `[bg][1:v]overlay=format=auto[v0]`,
   );
@@ -118,7 +121,7 @@ export function ffmpegArgs({ background, still, clipSeconds = null, shade, texts
     const d = t.end - t.start;
     filters.push(
       `[${2 + k}:v]format=rgba,fade=t=in:st=0:d=${FADE}:alpha=1,fade=t=out:st=${Math.max(0, d - FADE).toFixed(3)}:d=${FADE}:alpha=1,setpts=PTS-STARTPTS+${t.start.toFixed(3)}/TB[t${k}]`,
-      `[${last}][t${k}]overlay=enable='between(t,${t.start.toFixed(3)},${t.end.toFixed(3)})':eof_action=pass[v${k + 1}]`,
+      `[${last}][t${k}]overlay=x=0:y=${night ? NIGHT_BAND.top : 0}:enable='between(t,${t.start.toFixed(3)},${t.end.toFixed(3)})':eof_action=pass[v${k + 1}]`,
     );
     last = `v${k + 1}`;
   }
@@ -132,7 +135,7 @@ export function ffmpegArgs({ background, still, clipSeconds = null, shade, texts
   args.push(
     "-filter_complex", filters.join(";"),
     "-map", "[vout]", "-map", "[aout]",
-    "-c:v", "libx264", "-preset", "slow", "-crf", "17", "-maxrate", "8M", "-bufsize", "16M", "-profile:v", "high", "-level", "4.2",
+    "-c:v", "libx264", "-preset", "medium", "-crf", "17", "-maxrate", "8M", "-bufsize", "16M", "-profile:v", "high", "-level", "4.2",
     "-pix_fmt", "yuv420p", "-r", String(FPS), "-g", String(FPS * 2), "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
     "-c:a", "aac", "-b:a", "192k", "-ac", "2",
     "-movflags", "+faststart", "-t", total.toFixed(2), out,
@@ -184,7 +187,7 @@ export async function makeVideo({
 
   // the layers
   const shade = join(work, "shade.png");
-  await writeFile(shade, renderVideoShade(style));
+  await writeFile(shade, renderVideoShade(style, { brand, lang }));
   // each ayah on one screen, a long one on a few in turn (at most three lines each), each screen
   // shown for its share of the recitation
   const texts = [];
@@ -206,7 +209,7 @@ export async function makeVideo({
     for (const [n, main] of screens.entries()) {
       const file = join(work, `text-${a}-${n}.png`);
       await writeFile(file, style === "night"
-        ? renderNightText({ lang, main, sub: tr?.text ?? null, brand })
+        ? renderNightText({ lang, main, sub: tr?.text ?? null })
         : renderVideoText({ lang, main, sub: tr?.text ?? null, ref, brand, maxSize: SCREEN_SIZE }));
       const end = n === screens.length - 1 ? times[k].end : at + (times[k].end - times[k].start) * (weights[n] / sum);
       texts.push(file);
@@ -215,9 +218,22 @@ export async function makeVideo({
     }
   }
 
-  const clipSeconds = still ? null : await duration(background, ffprobe).catch(() => null);
+  let clipSeconds = still ? null : await duration(background, ffprobe).catch(() => null);
   log.info?.(`video ${surah}:${from}-${last}, ${total.toFixed(1)} s, ${reciter}`);
-  await run(ffmpeg, ffmpegArgs({ background, still, clipSeconds, shade, texts, audios, times: shown, total, out, style }));
+  // a large clip (4K) is brought to the working size once, without sound; a clip shorter than
+  // the video is otherwise decoded at full size once for each of its copies
+  let source = background;
+  if (!still) {
+    const [cw, ch] = style === "night" ? [VIDEO_WIDTH, VIDEO_HEIGHT] : [VIDEO_WIDTH * 2, VIDEO_HEIGHT * 2];
+    source = join(work, "clip.mp4");
+    await run(ffmpeg, [
+      "-y", "-hide_banner", "-loglevel", "error", "-i", background, "-an", "-t", String(Math.ceil(total) + 2),
+      "-vf", `scale=${cw}:${ch}:force_original_aspect_ratio=increase:flags=lanczos,crop=${cw}:${ch},setsar=1,fps=${FPS},format=yuv420p`,
+      "-c:v", "libx264", "-preset", "veryfast", "-crf", "12", source,
+    ]);
+    clipSeconds = await duration(source, ffprobe).catch(() => clipSeconds);
+  }
+  await run(ffmpeg, ffmpegArgs({ background: source, still, clipSeconds, shade, texts, audios, times: shown, total, out, style }));
   return { file: out, seconds: total, surah, from, to: last, reciter, style, caption: caption(quran, surah, from, last, reciter, lang) };
 }
 

@@ -138,9 +138,13 @@ export class DailyVideos {
     const state = this.state;
     const local = localNow(this.config.tz, this.now());
     if (this.config.setTime && this.config.postTimes.length && state.setDay !== local.day && local.minutes >= minutesOf(this.config.setTime)) {
-      state.setDay = local.day;
-      this.save(state);
-      await this.makeSet();
+      // the day counts once the set is made: a restart halfway makes it again, and a set that
+      // finds a video still rendering waits for the next minute
+      if ((await this.makeSet()) !== null) {
+        const after = this.state;
+        after.setDay = local.day;
+        this.save(after);
+      }
       return;
     }
     const slot = dueSlot(this.config.times, local, state.done);
@@ -161,7 +165,7 @@ export class DailyVideos {
 
   /** The day's set: a video for each posting time, announced, then each with its captions */
   async makeSet() {
-    if (this.busy || !this.config.review) return [];
+    if (this.busy || !this.config.review) return null;
     this.busy = true;
     const lang = this.uiLang();
     const times = this.config.postTimes;

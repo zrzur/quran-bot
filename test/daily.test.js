@@ -130,6 +130,12 @@ test("the day's set: made once a day at its time, one video per posting time, ca
   now = new Date("2026-12-15T02:10:00Z");
   await daily.tick();
   assert.equal(sets, 2, "and again the next day");
+  daily.makeSet = async () => null; // busy with another video
+  now = new Date("2026-12-16T02:10:00Z");
+  await daily.tick();
+  daily.makeSet = async () => { sets += 1; return []; };
+  await daily.tick();
+  assert.equal(sets, 3, "a busy minute does not skip the day");
   const text = setMessage({ slot: { n: 2, of: 3, time: "13:00" }, surah: 94, from: 5, to: 6, reciter: "ar.alafasy", seconds: 14.2 }, "ar",
     { tiktok: "T", instagram: "I", facebook: "F" });
   assert.match(text, /2 من 3 · انشره الساعة 13:00/);
