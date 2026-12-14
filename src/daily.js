@@ -9,7 +9,7 @@ import { readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle } from "@zrzur/sdk/bot";
 import { caption as videoCaption, makeVideo, platformCaptions, VIDEO_RECITERS } from "./video.js";
-import { NIGHT_THEMES, SCENE_THEMES, THEMES } from "./footage.js";
+import { HOLY_THEMES, NIGHT_THEMES, SCENE_THEMES, THEMES } from "./footage.js";
 import { PASSAGES, passageId, seasonal } from "./passages.js";
 import { publishEverywhere } from "./social.js";
 import { surahName, t } from "./i18n.js";
@@ -252,12 +252,19 @@ export class DailyVideos {
     this.save(state);
 
     const themes = style === "night" ? [...NIGHT_THEMES, ...SCENE_THEMES] : THEMES;
-    const theme = themes[Math.floor(Math.random() * themes.length)];
+    const any = (list) => list[Math.floor(Math.random() * list.length)];
+    // one video in five from Makkah or Madinah
+    const holy = style === "night" && Math.random() < 0.2;
+    const theme = holy ? any(HOLY_THEMES) : any(themes);
+    if (this.footage) {
+      this.footage.rejected = new Set(state.rejected ?? []);
+      this.footage.recent = new Set((state.clips ?? []).slice(-30));
+    }
     // clips a reviewer turned down are never taken again, nor the last ones used
     for (const key of [...(state.rejected ?? []), ...(state.clips ?? [])]) this.footage.used?.add(key);
     const bg = clip
       ? { file: clip.file, still: false, credit: null, theme: "clip", key: null }
-      : await this.footage.pick({ theme, minSeconds: 8 });
+      : await this.footage.pick({ theme, minSeconds: 8 }).then((got) => (holy && got.still ? this.footage.pick({ theme: any(themes), minSeconds: 8 }) : got));
     if (bg.key) {
       const after = this.state;
       after.clips = [...(after.clips ?? []), bg.key].slice(-700);

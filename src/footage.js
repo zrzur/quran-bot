@@ -45,7 +45,15 @@ export const SCENE_THEMES = [
 // a scene is nature: nothing built, no vehicle, nothing drawn or computer-made
 const MADE = /\b(city|cityscape|skyscrapers?|tower|buildings?|architecture|street|road|cars?|traffic|boats?|ships?|yacht|plane|airplane|aircraft|3d|render|cgi|abstract|loop|particles?|planets?|earth|spaceship|space station|digital|animation|illustration|background graphic)\b/i;
 const NATURE = /\b(stars?|starry|milky ?way|galaxy|moon|moonlight|night sky|clouds?|cloudy|lightning|thunder|storm|ocean|sea|waves?|lake|fog|foggy|mist|misty|mountains?|forest|trees?|desert|dunes?|sunset|sunrise|dawn|dusk|twilight|golden hour|waterfall|river|rain|snow)\b/i;
-const sceneKind = (theme) => (NIGHT_THEMES.includes(theme) ? "night" : SCENE_THEMES.includes(theme) ? "scene" : "day");
+/**
+ * Makkah and Madinah (Maher, 2026-12-14): the Haram, the Kaaba, the clock tower, the Prophet's
+ * Mosque. Only a few such clips are free to use (Pixabay), so one video in five, and a clip may
+ * come back after thirty others. Pilgrims are in them; a close face or a person alone is not.
+ */
+export const HOLY_THEMES = ["masjid al haram", "mecca clock tower", "kaaba", "prophet mosque", "medina mosque"];
+const HOLY = /\b(mecca|makkah|kaaba|al-haram|masjid al haram|medina|madinah|prophet.s mosque|masjid an-nabawi|nabawi)\b/i;
+const CLOSE = /\b(woman|women|girls?|man|men|boys?|face|selfie|portrait|close-up|closeup|hijab|headscarf|reading|morocco|essaouira|marrakech|chefchaouen|tunisia)\b/i;
+const sceneKind = (theme) => (NIGHT_THEMES.includes(theme) ? "night" : SCENE_THEMES.includes(theme) ? "scene" : HOLY_THEMES.includes(theme) ? "holy" : "day");
 // people and animals: never, in any style; at night also nothing busy or made-up
 const LIVING = /\b(person|people|man|men|woman|women|girls?|boys?|child|children|kids?|couples?|hikers?|tourists?|walking|selfie|crowd|face|hands?|human|smoking|model|fashion|portrait|lifestyle|umbrella|driving|drives?|traffic|highway|retro|neon|fireworks?|festival|celebration|christmas|animation|illustration|cartoon|covid|virus|telephone|smartphone|screen|sport|basketball|eating|dogs?|cats?|horses?|cows?|birds?|animals?|insects?|deer)\b/i;
 // a night clip shows rain or snow falling, and it is night, or a lamp's light
@@ -58,6 +66,7 @@ const DARK = /\b(night|dark|darkness|evening|dusk|twilight|street ?lights?|stree
 export function fitsStyle(text, kind = false) {
   if (kind === true || kind === "night") return !LIVING.test(text) && WEATHER.test(text) && DARK.test(text);
   if (kind === "scene") return !LIVING.test(text) && !MADE.test(text) && NATURE.test(text);
+  if (kind === "holy") return HOLY.test(text) && !CLOSE.test(text);
   return !PEOPLE.test(text);
 }
 
@@ -154,7 +163,7 @@ export class Footage {
             continue;
           }
           // a scene may be light (a sunset, white clouds): how light, so the words get a dimmer
-          if (kind === "scene") clip.light = await this.lightOf(clip.file).catch(() => null);
+          if (kind === "scene" || kind === "holy") clip.light = await this.lightOf(clip.file).catch(() => null);
           return clip;
         } catch (error) {
           this.log.warn?.(`footage: ${error.message}`);
@@ -186,7 +195,7 @@ export class Footage {
   }
 
   async #coverr(theme, minSeconds, night) {
-    if (night === "scene") return null; // its tags are too thin to tell a built thing from nature
+    if (night === "scene" || night === "holy") return null; // its tags are too thin to tell a built thing from nature
     const search = async (vertical) => {
       const filter = vertical ? "is_vertical:true,-is_ai_generated:true" : "-is_ai_generated:true";
       const url = `https://api.coverr.co/videos?query=${encodeURIComponent(theme)}&urls=true&page_size=50&filter=${encodeURIComponent(filter)}`;
@@ -209,7 +218,9 @@ export class Footage {
     const url = `https://pixabay.com/api/videos/?key=${encodeURIComponent(this.pixabayKey)}&q=${encodeURIComponent(theme)}&video_type=film&safesearch=true&per_page=200`;
     const res = await this.fetch(url);
     if (!res.ok) throw new Error(`Pixabay search: HTTP ${res.status}`);
-    const hit = pickPixabay((await res.json()).hits ?? [], { minSeconds, avoid: this.used, night });
+    // the few Makkah clips may come back: only those turned down and the last thirty are avoided
+    const avoid = night === "holy" ? new Set([...(this.rejected ?? []), ...(this.recent ?? [])]) : this.used;
+    const hit = pickPixabay((await res.json()).hits ?? [], { minSeconds, avoid, night });
     if (!hit) return null;
     this.used.add(`pixabay-${hit.id}`);
     const best = pixabayFile(hit);
@@ -219,7 +230,7 @@ export class Footage {
   }
 
   async #pexels(theme, minSeconds, night) {
-    if (night === "scene") return null;
+    if (night === "scene" || night === "holy") return null;
     const url = `https://api.pexels.com/videos/search?query=${encodeURIComponent(theme)}&orientation=portrait&size=medium&per_page=40`;
     const res = await this.fetch(url, { headers: { Authorization: this.apiKey } });
     if (!res.ok) throw new Error(`Pexels search: HTTP ${res.status}`);

@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { Quran } from "./quran.js";
 import { makeVideo } from "./video.js";
-import { Footage, NIGHT_THEMES, SCENE_THEMES } from "./footage.js";
+import { Footage, HOLY_THEMES, NIGHT_THEMES, SCENE_THEMES } from "./footage.js";
 import { fileURLToPath } from "node:url";
 
 const opts = {};

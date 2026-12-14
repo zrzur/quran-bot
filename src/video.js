@@ -261,9 +261,10 @@ export function platformCaptions(quran, surah, from, to, reciter, lang = "ar") {
   const meaning = lang !== "ar" ? quran.translation(lang, surah, from)?.text : null;
   const plain = (text) => text.split("\n#")[0].trim();
   return {
-    tiktok: [short, ref, "", "#قرآن #القرآن_الكريم #تلاوة #quran #islam"].join("\n"),
-    instagram: [plain(caption(quran, surah, from, to, reciter, lang)), "", "#قرآن #القرآن_الكريم #تلاوة #quran #islam"].join("\n"),
-    facebook: [`﴿${quran.text(surah, from).replace(/^۞\s*/, "")}${from === to ? "" : " …"}﴾`, `${ref} · ${VIDEO_RECITERS[reciter]}`, ...(meaning ? ["", typeset(meaning)] : []), "", "#القرآن_الكريم #Quran"].join("\n"),
+    // Vienna's tags too (Maher, 2026-12-14); Instagram takes five at most
+    tiktok: [short, ref, "", "#قرآن #القرآن_الكريم #تلاوة #quran #islam #فيينا #Vienna #Wien"].join("\n"),
+    instagram: [plain(caption(quran, surah, from, to, reciter, lang)), "", "#قرآن #القرآن_الكريم #quran #فيينا #Vienna"].join("\n"),
+    facebook: [`﴿${quran.text(surah, from).replace(/^۞\s*/, "")}${from === to ? "" : " …"}﴾`, `${ref} · ${VIDEO_RECITERS[reciter]}`, ...(meaning ? ["", typeset(meaning)] : []), "", "#القرآن_الكريم #Quran #فيينا"].join("\n"),
   };
 }
 
